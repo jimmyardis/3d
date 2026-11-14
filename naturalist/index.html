@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Naturalist's Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Petit+Formal+Script&family=Spectral:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one full-bleed 3D room, dim and warm; HUD floats over it — name top-left, tour bar bottom, specimen card as a bottom sheet */
+  --soot:#0e0a08; --oxblood:#5a1d1a; --brass:#c2a15a; --paper:#ece2cb; --ink:#231a14; --moss:#3d4a2e;
+  --display:'IM Fell English','Iowan Old Style',Georgia,serif;
+  --body:'Spectral',Georgia,serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--soot);color:var(--paper);font-family:var(--body);overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 52%,rgba(8,4,2,.62) 100%)}
+.hud{position:fixed;z-index:5;pointer-events:none}
+#name{top:12px;left:16px;right:16px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;text-shadow:0 1px 8px #000}
+#name b{font:italic 400 25px var(--display);color:var(--brass)}
+#name span{font:400 12px 'IM Fell English SC',var(--display);letter-spacing:.14em;opacity:.85}
+#hint{top:52px;left:16px;right:16px;font-size:14px;line-height:1.45;max-width:34em;background:rgba(14,10,8,.8);
+  border:1px solid rgba(194,161,90,.5);border-radius:8px;padding:8px 12px;transition:opacity .6s}
+#hint.off{opacity:0}
+#tour{left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(to top,rgba(14,10,8,.94),rgba(14,10,8,0));pointer-events:auto}
+#tour button{flex:none;min-width:48px;height:46px;border-radius:6px;border:1px solid var(--brass);background:var(--oxblood);
+  color:var(--paper);font:400 16px 'IM Fell English SC',var(--display);letter-spacing:.06em;padding:0 16px;cursor:pointer}
+#tour button:active{background:var(--moss)}
+button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+#where{flex:1;min-width:0;text-align:center;font-size:13px;line-height:1.25;text-shadow:0 1px 6px #000}
+#where i{display:block;font:italic 400 18px var(--display);color:var(--brass);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#card{left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto;max-height:42%;overflow:auto;
+  background:rgba(236,226,203,.97);color:var(--ink);border-radius:4px;border:1px solid #8a6f3a;
+  box-shadow:0 0 0 4px rgba(35,26,20,.9),0 12px 40px rgba(0,0,0,.7);padding:12px 16px 12px;pointer-events:auto;
+  transform:translateY(calc(100% + 120px));transition:transform .35s ease;-webkit-user-select:text;user-select:text}
+#card.on{transform:none}
+#card .no{font:400 12px 'IM Fell English SC',var(--display);letter-spacing:.12em;color:var(--oxblood)}
+#card h2{font:400 25px/1.1 var(--display);margin:3px 40px 7px 0;text-wrap:balance}
+#card p{margin:0 0 8px;font-size:15px;line-height:1.5}
+#card .real{font-size:13px;font-style:italic;border-top:1px solid rgba(90,29,26,.3);padding-top:7px;color:#4a3a2c;margin-bottom:0}
+#x{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:4px;border:0;background:var(--oxblood);color:var(--paper);font-size:20px;cursor:pointer}
+#stick{left:18px;bottom:calc(86px + env(safe-area-inset-bottom,0px));width:112px;height:112px;border-radius:50%;
+  border:1.5px solid rgba(194,161,90,.7);background:rgba(14,10,8,.35);pointer-events:auto;touch-action:none;display:none}
+#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(194,161,90,.85)}
+@media (pointer:coarse){#stick{display:block}}
+body.reading #stick{display:none}
+#load{position:fixed;inset:0;z-index:9;background:var(--soot);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;transition:opacity .8s}
+#load.off{opacity:0;pointer-events:none}
+#load b{font:italic 400 30px var(--display);color:var(--brass)}
+#load div{width:min(260px,70vw);height:3px;background:#3a2c22}
+#load div i{display:block;height:100%;width:0;background:var(--brass);transition:width .2s}
+#load span{font-size:14px;opacity:.8}
+@media (prefers-reduced-motion:reduce){#card,#hint,#load{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage"></div><div id="vig"></div>
+<div class="hud" id="name"><b>The Naturalist’s Room</b><span>A Carolina cabinet</span></div>
+<div class="hud" id="hint">Drag to look. Walk with the joystick or W A S D, or tap the floor. Tap a numbered tag, a picture, or any drawer in the chest to pull it open. Next walks you round all 22 stations.</div>
+<div class="hud" id="stick" aria-hidden="true"><i></i></div>
+<div class="hud" id="card" role="dialog" aria-live="polite">
+  <button id="x" aria-label="Close card">×</button>
+  <div class="no" id="cno"></div><h2 id="ctitle"></h2><p id="cbody"></p><p class="real" id="creal"></p>
+</div>
+<div class="hud" id="tour">
+  <button id="prev" aria-label="Previous station">Back</button>
+  <div id="where"><i id="wname">The room</i><span id="wno">22 stations · 9 drawers</span></div>
+  <button id="next" aria-label="Next station">Next</button>
+</div>
+<div id="load"><b>The Naturalist’s Room</b><div><i id="bar"></i></div><span id="lmsg">Unpacking the specimens…</span></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+if(!window.THREE||!THREE.GLTFLoader){$('lmsg').textContent='The 3D library did not load. Reload the page to try again.';return;}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ART=[{"key": "remps", "f": "remps.jpg", "w": 900, "h": 663, "title": "Cabinet of Curiosities", "by": "Domenico Remps", "date": "1690s", "note": "A painting pretending to be a cupboard. The cracked glass, the pinned notes, the skull and the coral are all paint on a flat canvas. It is a collection you can never open, which may be the joke.", "wall": "N", "u": -3.05, "y": 1.95, "size": 1.25, "gilt": 1}, {"key": "worm", "f": "worm.jpg", "w": 640, "h": 495, "title": "Museum Wormianum", "by": "frontispiece", "date": "1655", "note": "Ole Worm was a Copenhagen physician whose room of stuffed animals, antlers, shells and tools became one of the best-known cabinets in Europe. The kayak hanging from the ceiling was real.", "wall": "N", "u": -3.6, "y": 2.82, "size": 0.8, "gilt": 0}, {"key": "hamm", "f": "hamm.jpg", "w": 394, "h": 560, "title": "Ammonites", "by": "Ernst Haeckel", "date": "1904", "note": "From Art Forms in Nature. Haeckel arranged fossils the way a jeweller sets stones, and a generation of architects and glassmakers borrowed his shapes.", "wall": "N", "u": -2.4, "y": 2.8, "size": 0.42, "gilt": 0}, {"key": "crab", "f": "crab.jpg", "w": 600, "h": 441, "title": "The Land Crab", "by": "Mark Catesby", "date": "Natural History of Carolina, 1729–47", "note": "Catesby drew animals with the plants they lived on or ate, a new idea at the time.", "wall": "N", "u": -3.62, "y": 1.23, "size": 0.62, "gilt": 0}, {"key": "turtle", "f": "turtle.jpg", "w": 600, "h": 454, "title": "The Hawksbill Turtle", "by": "Mark Catesby", "date": "1743", "note": "Sea turtles nest on Carolina beaches every summer. Catesby shows the animal and, below it, a clutch of eggs.", "wall": "N", "u": -2.5, "y": 1.23, "size": 0.62, "gilt": 0}, {"key": "peale", "f": "peale.jpg", "w": 690, "h": 900, "title": "The Artist in His Museum", "by": "Charles Willson Peale", "date": "1822", "note": "Peale lifts a curtain on the museum he built in Philadelphia: cases of birds he mounted himself and, in the shadows, the mastodon skeleton he dug up. A painter claiming that arranging specimens is an art too.", "wall": "N", "u": 3.0, "y": 2.0, "size": 0.95, "gilt": 1}, {"key": "gatorplate", "f": "gatorplate.jpg", "w": 640, "h": 371, "title": "Alligator", "by": "from William Winterbotham’s View of the United States", "date": "1796", "note": "An engraver who had plainly never met one.", "wall": "N", "u": 3.0, "y": 2.9, "size": 0.8, "gilt": 0}, {"key": "merian", "f": "merian.jpg", "w": 408, "h": 560, "title": "Banana flower with moth", "by": "Maria Sibylla Merian", "date": "1705", "note": "Merian sailed to Surinam at fifty-two to draw insects on their food plants through every stage of life. Catesby learned the method from her books.", "wall": "N", "u": 2.08, "y": 2.2, "size": 0.5, "gilt": 0}, {"key": "hshell", "f": "hshell.jpg", "w": 399, "h": 560, "title": "Sea snails", "by": "Ernst Haeckel", "date": "1904", "note": "From Art Forms in Nature.", "wall": "N", "u": 3.95, "y": 2.25, "size": 0.5, "gilt": 0}, {"key": "fish", "f": "fish.jpg", "w": 600, "h": 458, "title": "The Rock Fish", "by": "Mark Catesby", "date": "1754 edition", "note": "Catesby painted fish the moment they were caught, because the colours go within minutes.", "wall": "N", "u": 3.9, "y": 1.3, "size": 0.6, "gilt": 0}, {"key": "lister", "f": "lister.jpg", "w": 382, "h": 560, "title": "Shells", "by": "Martin Lister", "date": "Historiae Conchyliorum, 1770 edition", "note": "The first big picture book of shells. The plates were drawn and engraved by Lister’s teenage daughters, Susanna and Anna.", "wall": "N", "u": 2.12, "y": 1.36, "size": 0.42, "gilt": 0}, {"key": "cparrot", "f": "cparrot.jpg", "w": 640, "h": 505, "title": "The Parrot of Carolina", "by": "Mark Catesby", "date": "Natural History of Carolina, 1729–47", "note": "The first published picture of the Carolina parakeet, on a branch of bald cypress whose seeds it ate.", "wall": "E", "u": -2.75, "y": 2.5, "size": 0.85, "gilt": 0}, {"key": "curlew", "f": "curlew.jpg", "w": 640, "h": 427, "title": "Long-billed Curlew", "by": "John James Audubon", "date": "Birds of America, 1827–38", "note": "Painted on the marshes near Charleston in 1831. The city and its harbour are on the horizon.", "wall": "E", "u": -2.75, "y": 1.74, "size": 0.85, "gilt": 0}, {"key": "jay", "f": "jay.jpg", "w": 600, "h": 467, "title": "The Blue Jay", "by": "Mark Catesby", "date": "Natural History of Carolina, 1729–47", "note": "With a spray of smilax in berry.", "wall": "E", "u": -2.8, "y": 1.16, "size": 0.7, "gilt": 0}, {"key": "aparrot", "f": "aparrot.jpg", "w": 445, "h": 640, "title": "Carolina Parrot", "by": "John James Audubon", "date": "Birds of America, 1827–38", "note": "Seven parakeets feeding on cockleburs. Audubon already noted that their numbers were falling fast.", "wall": "E", "u": -1.75, "y": 2.3, "size": 0.62, "gilt": 0}, {"key": "ivory", "f": "ivory.jpg", "w": 443, "h": 640, "title": "Ivory-billed Woodpecker", "by": "John James Audubon", "date": "Birds of America, 1827–38", "note": "Audubon compared its bold black, white and red to a painting by Van Dyck.", "wall": "E", "u": -1.02, "y": 2.3, "size": 0.62, "gilt": 0}, {"key": "cflam", "f": "cflam.jpg", "w": 476, "h": 640, "title": "The Flamingo", "by": "Mark Catesby", "date": "Natural History of Carolina, 1729–47", "note": "Too tall for the page any other way, and set against a black sea-fan coral drawn as if it were a tree.", "wall": "E", "u": -0.3, "y": 2.3, "size": 0.6, "gilt": 0}, {"key": "aflam", "f": "aflam.jpg", "w": 447, "h": 640, "title": "American Flamingo", "by": "John James Audubon", "date": "Birds of America, 1827–38", "note": "Audubon had the same problem a century later and solved it by folding the bird in half.", "wall": "E", "u": 0.42, "y": 2.3, "size": 0.6, "gilt": 0}, {"key": "heron", "f": "heron.jpg", "w": 520, "h": 640, "title": "Snowy Heron", "by": "John James Audubon", "date": "Birds of America, 1827–38", "note": "An egret in breeding plumes with a Lowcountry rice plantation behind it. The plumes later nearly cost the species its existence.", "wall": "E", "u": 1.16, "y": 2.3, "size": 0.62, "gilt": 0}, {"key": "spoon", "f": "spoon.jpg", "w": 640, "h": 442, "title": "Roseate Spoonbill", "by": "John James Audubon", "date": "Birds of America, 1827–38", "note": "", "wall": "E", "u": 1.0, "y": 1.45, "size": 0.8, "gilt": 0}, {"key": "magnolia", "f": "magnolia.jpg", "w": 428, "h": 600, "title": "Magnolia", "by": "Georg Dionysius Ehret", "date": "about 1740", "note": "The southern magnolia, drawn in London by the best flower painter of the age from a tree grown out of Carolina seed.", "wall": "W", "u": -2.98, "y": 2.0, "size": 0.55, "gilt": 0}, {"key": "sarr", "f": "sarr.jpg", "w": 297, "h": 520, "title": "Yellow pitcher plant", "by": "Curtis’s Botanical Magazine", "date": "1804", "note": "Sarracenia flava, the trumpet of the wet savannas. Insects fall in and do not climb out.", "wall": "W", "u": -1.64, "y": 2.45, "size": 0.36, "gilt": 0}, {"key": "bison", "f": "bison.jpg", "w": 383, "h": 560, "title": "Bison and rose acacia", "by": "Mark Catesby", "date": "Natural History of Carolina, 1729–47", "note": "Catesby mixed his scales freely. The bison is real enough; there were still a few east of the mountains in his day.", "wall": "W", "u": 1.55, "y": 2.42, "size": 0.5, "gilt": 0}, {"key": "cook", "f": "cook.jpg", "w": 760, "h": 749, "title": "A Map of the Province of South Carolina", "by": "James Cook", "date": "1773", "note": "The most detailed survey of the colony before the Revolution, with every river, road and parish.", "wall": "W", "u": 2.7, "y": 2.56, "size": 0.95, "gilt": 0}, {"key": "abbot", "f": "abbot.jpg", "w": 293, "h": 520, "title": "Swallowtails", "by": "J. O. Westwood, Arcana Entomologica", "date": "1841", "note": "", "wall": "W", "u": 0.95, "y": 1.31, "size": 0.34, "gilt": 0}, {"key": "map", "f": "map.jpg", "w": 900, "h": 660, "title": "Carolina", "by": "Herman Moll", "date": "1730s", "note": "A London mapmaker’s Carolina, running from Virginia to Spanish Florida, with more confidence inland than he had information.", "wall": "S", "u": -0.6, "y": 1.95, "size": 1.5, "gilt": 0}, {"key": "crisp", "f": "crisp.jpg", "w": 640, "h": 530, "title": "A Compleat Description of the Province of Carolina", "by": "Edward Crisp", "date": "1711", "note": "The walled town at the lower right is Charles Town, about forty years after its founding.", "wall": "S", "u": -2.9, "y": 2.8, "size": 0.8, "gilt": 0}, {"key": "snake", "f": "snake.jpg", "w": 421, "h": 560, "title": "The Spotted Ribbon Snake", "by": "Mark Catesby", "date": "Natural History of Carolina, 1729–47", "note": "", "wall": "S", "u": 3.28, "y": 2.0, "size": 0.5, "gilt": 0}, {"key": "loose", "f": "loose.jpg", "w": 560, "h": 391, "title": "The Copper-Belly Snake", "by": "Mark Catesby", "date": "1754 edition", "note": "", "wall": null, "u": 0, "y": 0, "size": 0.34, "gilt": 0}];ART.loose=ART.find(a=>a.key==='loose');
+const FELL="'IM Fell English',Georgia,serif",SCRIPT="'Petit Formal Script','Snell Roundhand',cursive";
+const W=9,D=7.5,H=3.5,HW=W/2,HD=D/2,PI=Math.PI;
+let seed=7;const R=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+const rr=(a,b)=>a+R()*(b-a),pick=a=>a[Math.floor(R()*a.length)];
+
+/* ---------- stations: the walk round the room ---------- */
+const EX=[
+ {id:'desk',title:'The desk by the window',date:'Where the day’s finds were written up',view:[-2.7,-.4],look:[-4,.85,-.4],
+  body:'Everything collected in the field came back here to be drawn, measured and named before the light went. The journal lies open at a spring trip up the Santee. A specimen with no note of where and when it was found was worth very little, so the writing mattered as much as the catching.',
+  real:'The journal entry is invented, in the manner of the period.'},
+ {id:'scope',title:'The microscope',date:'Brass, compound',view:[-3,-1.05],look:[-4.05,.95,-1.05],
+  body:'Robert Hooke’s Micrographia of 1665 showed readers a flea the size of a cat and gave biology the word cell. By the next century a brass instrument like this sat on most naturalists’ desks, and a drop of pond water became a new country to explore.',
+  real:'This model is a later 19th-century pattern. 3D scan from Poly Haven, CC0.'},
+ {id:'press',title:'The plant press',date:'Hortus siccus, the dry garden',view:[-3,.35],look:[-4,.85,.3],
+  body:'Lay a plant between sheets of paper, strap it tight between two boards, change the paper daily, and in a week or two it is flat, dry and will keep for centuries. Italian botanists worked this out in the 1500s. Pressed sheets let a botanist in London argue with one in Charleston over the very same plant.',
+  real:'The sheets in this room are drawn by code after Carolina plants: pitcher plant, cinnamon fern, yellow jessamine, palmetto.'},
+ {id:'s1',title:'Shelf one: stones',date:'The bottom of the ladder',view:[0,-1.3],look:[0,.3,-3.45],
+  body:'This cabinet is arranged as a ladder of nature, the old idea from Aristotle that everything can be ranked from dead matter up to the higher animals. Stones go at the bottom: crystals, fool’s gold, ammonites, and the big triangular teeth that country people called tongue-stones until Nicolas Steno showed in 1667 that they came from sharks.',
+  real:'Fossil megalodon teeth still wash out of South Carolina rivers. Amethyst is the state gemstone.'},
+ {id:'s2',title:'Shelf two: plants',date:'Seeds, cones and dried things',view:[0,-1.3],look:[0,.8,-3.45],
+  body:'One rung up: things that grow but do not move. Longleaf pine cones as long as a forearm, lotus pods, jars of seed, a palmetto fan. Seeds were the currency of 18th-century botany. Carolina collectors shipped boxes of them to English gardeners who had never seen a magnolia.',
+  real:'André Michaux, botanist to the King of France, kept a nursery garden outside Charleston from 1786.'},
+ {id:'s3',title:'Shelf three: the sea',date:'Shells, corals and stars',view:[0,-1.3],look:[0,1.27,-3.45],
+  body:'Shells were the first great collecting craze, bought and sold in Amsterdam like tulips. Red coral was prized as half plant, half stone. The sea urchin’s five-toothed mouth is still called Aristotle’s lantern, after his description of it.',
+  real:'The spider conchs are a 3D scan of a real shell (Poly Haven, CC0). The lettered olive, South Carolina’s state shell, was named in 1834 by Charleston physician Edmund Ravenel.'},
+ {id:'s4',title:'Shelf four: insects',date:'Pinned and papered',view:[0,-1.3],look:[0,1.7,-3.45],
+  body:'Cases of butterflies, beetles under glass, and a paper wasp nest. The eastern tiger swallowtail was painted by John White on the Roanoke voyages in the 1580s, which makes it one of the first North American insects any European drew.',
+  real:'Darwin, a mad beetle collector as a student, once popped one in his mouth to free a hand for another. It squirted acid and he lost both.'},
+ {id:'s5',title:'Shelf five: birds and beasts',date:'The top of the ladder',view:[0,-1.3],look:[0,2.12,-3.45],
+  body:'An owl, a cardinal, a blue jay, an ivory-billed woodpecker, a nest, a turtle shell, a small skull. In the speaker’s own cabinet there is no human on the top shelf, and there is none here. Taxidermy is an uneasy thing: an animal made to pretend it is still alive.',
+  real:'These mounts are built from simple shapes by code. No ivory-bill has been confirmed in the United States since the 1940s.'},
+ {id:'top',title:'Bronze, marble and a blue vase',date:'Art among the specimens',view:[0,-.95],look:[0,2.75,-3.45],
+  body:'Before the sciences and the arts were filed into separate buildings, a cabinet held both without embarrassment. A bronze bull over the birds, a marble head by the stones, a painted vase full of dried stems. The mixing was the point: the owner was rearranging the world to see what it might say.',
+  real:'All three are 3D scans from Poly Haven, CC0.'},
+ {id:'chest',title:'The specimen chest',date:'Nine drawers',view:[2.6,-.9],look:[4.2,.6,-.9],
+  body:'When natural history turned into taxonomy, the open shelf of wonders became the closed drawer of series: many of one kind laid side by side so that small differences show. Tap any drawer to pull it out. Tap it again to shut it.',
+  real:'Eggs, butterflies, beetles, shells, minerals, shark teeth, feathers, bird skins and pressed plants.'},
+ {id:'parakeet',title:'Carolina parakeet',date:'Under glass',view:[3,-1.35],look:[4.2,1.25,-1.6],
+  body:'The only parrot native to the eastern United States, green with a yellow head and an orange face. Flocks once filled the cypress swamps here. They were shot as crop pests and for hat feathers, and the last known bird, a male named Incas, died in the Cincinnati Zoo in 1918.',
+  real:'Catesby painted it in the 1720s and Audubon a century later. Both plates hang on the wall above.'},
+ {id:'wall',title:'The picture wall',date:'Catesby, Audubon and company',view:[2.3,-.7],look:[4.5,2.2,-.7],
+  body:'Mark Catesby came to Carolina in 1722, spent four years walking and drawing, then went home and taught himself to etch so he could publish the first illustrated natural history of North America. Audubon found a second home in Charleston a century later with the Reverend John Bachman. Tap any picture for its caption.',
+  real:'Every picture in the room is a public-domain work from Wikimedia Commons.'},
+ {id:'bones',title:'A tray of bones',date:'Sorted, not yet named',view:[-.6,-.8],look:[-.6,.8,.35],
+  body:'Laid out on a tray, bones stop being remains and become a puzzle: which is a rib, which a wing, whose jaw is this. The cabinet does that to anything put in it. Take away an object’s use and it starts to work as a question.',
+  real:'The largest piece, at the end of the table, is modelled on a whale vertebra. Right whales calve off Georgia and the Carolinas each winter.'},
+ {id:'skull',title:'Skull and hourglass',date:'Memento mori',view:[.9,-.8],look:[.8,.9,.35],
+  body:'Nearly every old cabinet kept one. Among the shells and feathers it says the plain thing: the collector will go the way of the collection. The hourglass beside it says the same about time.',
+  real:'Built from spheres and boxes by code. A proper skull is the first thing a scanned model should replace.'},
+ {id:'globe',title:'The globe',date:'Terrestrial, on a turned stand',view:[.15,1.85],look:[.15,1,.6],
+  body:'A cabinet is a small world, so it wants a model of the big one close at hand. Mapmakers copied each other’s mistakes for generations. California was drawn as an island on many maps for over a century.',
+  real:'The continents on this one are invented.'},
+ {id:'gator',title:'The alligator on the ceiling',date:'Look up',view:[0,2.7],look:[0,2.9,.4],
+  body:'The most famous picture of an early cabinet, Ferrante Imperato’s museum in Naples in 1599, has a crocodile strapped to the ceiling, and collectors copied it for two centuries. A Carolina naturalist had no need to import one.',
+  real:'Catesby was among the first to describe and draw the American alligator.'},
+ {id:'shore',title:'Brought up from the beach',date:'Under the table',view:[0,2.6],look:[0,.25,1.25],
+  body:'When the shelves fill up, things go on the floor: a basket of conchs, clam shells, a horseshoe crab. Horseshoe crabs are older than the dinosaurs and closer kin to spiders than to crabs. Their blue blood is still used to test injectable medicines for contamination.',
+  real:'The basket is a 3D scan from Poly Haven, CC0.'},
+ {id:'jars',title:'The spirit collection',date:'Snakes, fish and frogs in alcohol',view:[2,1.9],look:[2,1.4,3.7],
+  body:'Soft things rot and cannot be stuffed, so they went into glass jars of spirits of wine. A snake keeps its shape and scales for centuries that way, though the colour fades to the same tea brown.',
+  real:'The bronze whale on the console is a Poly Haven scan, CC0.'},
+ {id:'mermaid',title:'The mermaid',date:'Take a hard look',view:[2.6,2.3],look:[2.62,1.12,3.45],
+  body:'Half monkey, half fish, stitched together and dried. Fakes like this fooled more than one collector, and P. T. Barnum drew crowds with his Feejee Mermaid in 1842. Every cabinet makes a claim to truth just by putting a thing behind glass, which is why one forgery is worth keeping in it.',
+  real:'This is the one deliberate fraud in the room.'},
+ {id:'map',title:'The map',date:'North and South Carolina',view:[-.5,1.9],look:[-.5,1.95,3.75],
+  body:'A naturalist’s map is a list of places not yet looked at. The rivers were the roads: Santee, Congaree, Savannah, Pee Dee. Collectors worked upstream from Charleston by canoe and on horseback.',
+  real:'See the picture’s own caption for the map’s maker and date.'},
+ {id:'kit',title:'Field kit',date:'By the door',view:[-2.8,2.4],look:[-4.4,1.25,2.6],
+  body:'A net for insects, a tin vasculum slung on a strap to keep plants from wilting on the walk home, a satchel for bottles and a notebook, a hat against the sun. With that much a person could describe a county.',
+  real:'Vasculum is Latin for little vessel. Botanists carried them into the 20th century.'},
+ {id:'remps',title:'A painted cabinet',date:'See caption',view:[-3.1,-1.3],look:[-3.1,1.9,-3.75],body:'',real:''}
+];
+const DRAW=[
+ ['Oology','Eggs','Egg collecting was a schoolboy hobby and a serious science at once. A drawer of eggs shows what no single nest can: how much one species varies, and how a ground nester’s speckles hide what a hole nester’s plain white does not need to.','Taking wild birds’ eggs has been illegal in the United States since the Migratory Bird Treaty Act of 1918.'],
+ ['Lepidoptera','Butterflies and moths','Tiger and zebra swallowtails, monarchs, a red-spotted purple, a sulphur, and the pale green luna moth. Each is pinned through the thorax with its wings set flat to dry.','The eastern tiger swallowtail is South Carolina’s state butterfly.'],
+ ['Coleoptera','Beetles','About one in every four named animal species is a beetle. The big horned one is an eastern Hercules beetle, which lives in rotting hardwood across the Southeast and is harmless.','Colours on the metallic ones come from the structure of the shell, not pigment, so they never fade.'],
+ ['Conchology','Shells','Olives, whelks, scallops, moon snails and sand dollars from the Carolina beaches, with one spider conch from much farther away. Trade made every collector’s shell drawer a map of shipping routes.','The lettered olive is the state shell of South Carolina.'],
+ ['Mineralia','Minerals','Quartz and amethyst, cubes of pyrite, red garnets, a gold nugget. A crystal looks made, which is why early collectors could not decide whether stones grew like plants.','Gold was mined commercially in the Carolina piedmont from the 1820s.'],
+ ['Glossopetrae','Shark teeth and fossils','The large teeth are megalodon, a shark that died out about three and a half million years ago. They turn up in Lowcountry rivers and ditches, black from the phosphate they lay in.','Glossopetrae means tongue-stones, the old name from when they were thought to be petrified serpent tongues.'],
+ ['Plumae','Feathers','Blue jay, cardinal, flicker, wild turkey, owl, painted bunting, egret. A blue jay feather has no blue pigment in it at all. Crush one and it turns brown.','Egret plumes for ladies’ hats nearly wiped the birds out by 1900.'],
+ ['Aves','Study skins','Most museum birds are not mounted. They are skinned, filled with cotton, laid flat on their backs and tagged on one leg, so that hundreds fit in a cabinet and can be compared side by side.','Early skins were preserved with arsenic soap. Curators still handle them with gloves.'],
+ ['Hortus siccus','Pressed plants','A stack of herbarium sheets, each with its plant taped down and a label saying what, where, when and who. The top sheet is a yellow pitcher plant from a Lowcountry bog.','The Venus flytrap grows wild only in the Carolinas’ coastal plain.']
+];
+
+/* ---------- renderer, loaders ---------- */
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+const coarse=matchMedia('(pointer:coarse)').matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,coarse?1.6:2));
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const ANISO=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x050302);
+const camera=new THREE.PerspectiveCamera(70,1,.05,40);camera.rotation.order='YXZ';
+const mgr=new THREE.LoadingManager(),TL=new THREE.TextureLoader(mgr),GL=new THREE.GLTFLoader(mgr),TX={},MD={};
+['plaster_d','plaster_n','plaster_r','floor_d','floor_n','floor_r','rose_d','rose_r','dark_d','dark_n','leather_d','leather_n','worn_d','env'].forEach(n=>{
+  const t=TX[n]=TL.load('t/'+n+'.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=ANISO;if(/_d$|env/.test(n))t.encoding=THREE.sRGBEncoding;});
+['bull_head','lambis_shell','vintage_microscope','vintage_oil_lamp','marble_bust_01','WoodenTable_01','WoodenChair_01','GothicCabinet_01','ClassicConsole_01','magnifying_glass_01','seadogs_compass','antique_ceramic_vase_01','wicker_basket_01','fancy_picture_frame_01','bronze_whale_statue']
+  .forEach(k=>GL.load('m/'+k+'/'+k+'.json',g=>{MD[k]=g.scene;}));
+ART.forEach(a=>{a.tex=TL.load('a/'+a.f);a.tex.encoding=THREE.sRGBEncoding;a.tex.anisotropy=ANISO;});
+mgr.onProgress=(u,l,t)=>{$('bar').style.width=(100*l/t)+'%';};
+let built=false;mgr.onLoad=()=>{if(built)return;built=true;try{build();}catch(e){console.error(e);$('lmsg').textContent='Something went wrong while arranging the room: '+e.message;}};
+mgr.onError=u=>console.warn('missing',u);
+
+/* ---------- small helpers ---------- */
+const L=h=>new THREE.Color(h).convertSRGBToLinear();
+function cv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h||w;return [c,c.getContext('2d')];}
+function ctex(c){const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=ANISO;return t;}
+const g={box:new THREE.BoxGeometry(1,1,1),sph:new THREE.SphereGeometry(.5,14,10),cyl:new THREE.CylinderGeometry(.5,.5,1,14),cone:new THREE.ConeGeometry(.5,1,10),
+  hex:new THREE.CylinderGeometry(.5,.5,1,6),tip:new THREE.ConeGeometry(.5,1,6),ico:new THREE.IcosahedronGeometry(.5,0),dome:new THREE.SphereGeometry(.5,18,8,0,PI*2,0,PI/2),
+  dod:new THREE.DodecahedronGeometry(.5,0),tor:new THREE.TorusGeometry(.5,.035,6,28),rib:new THREE.TorusGeometry(.5,.05,6,16,PI*.9),tube:new THREE.CylinderGeometry(.5,.5,1,18,1,true)};
+class Batch{constructor(mat){this.p=[];this.n=[];this.c=[];this.mat=mat;this.st=[new THREE.Matrix4()];}
+  get M(){return this.st[this.st.length-1];}
+  push(x,y,z,ry,s,rx,rz){s=s==null?1:s;const m=new THREE.Matrix4().compose(new THREE.Vector3(x||0,y||0,z||0),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx||0,ry||0,rz||0,'YXZ')),
+    typeof s==='number'?new THREE.Vector3(s,s,s):new THREE.Vector3(s[0],s[1],s[2]));this.st.push(this.M.clone().multiply(m));return this;}
+  pop(){this.st.pop();return this;}
+  add(geo,color,x,y,z,ry,s,rx,rz){this.push(x,y,z,ry,s,rx,rz);const q=geo.index?(geo._ni||(geo._ni=geo.toNonIndexed())):geo,m=this.M,nm=new THREE.Matrix3().getNormalMatrix(m),
+    P=q.attributes.position,N=q.attributes.normal,v=new THREE.Vector3(),c=color.isColor?color:L(color);
+    for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(m);this.p.push(v.x,v.y,v.z);v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();this.n.push(v.x,v.y,v.z);this.c.push(c.r,c.g,c.b);}
+    this.pop();return this;}
+  build(parent,cast){if(!this.p.length)return null;const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));
+    q.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));q.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));
+    const m=new THREE.Mesh(q,this.mat);m.castShadow=!!cast;m.receiveShadow=true;parent.add(m);this.p=this.n=this.c=null;return m;}}
+const vm=o=>new THREE.MeshStandardMaterial(Object.assign({vertexColors:true,side:THREE.DoubleSide},o));
+const MAT={matte:()=>vm({roughness:.88}),satin:()=>vm({roughness:.42}),gloss:()=>vm({roughness:.14}),brass:()=>vm({roughness:.32,metalness:1}),
+  glass:()=>vm({roughness:.04,transparent:true,opacity:.16,depthWrite:false,side:THREE.FrontSide}),liquid:()=>vm({roughness:.1,transparent:true,opacity:.5,depthWrite:false,side:THREE.FrontSide})};
+function kit(){const k={};for(const n in MAT)k[n]=new Batch(MAT[n]());k.build=(p,cast)=>{['matte','satin','gloss','brass'].forEach(n=>k[n].build(p,cast));['liquid','glass'].forEach(n=>{const m=k[n].build(p,false);if(m)m.renderOrder=n==='glass'?3:2;});};return k;}
+// textured box with UVs in metres so wood grain keeps its scale
+function tbox(w,h,d,mat,x,y,z,parent,cast){const q=new THREE.BoxGeometry(w,h,d),uv=q.attributes.uv,dm=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
+  for(let i=0;i<24;i++){const f=dm[i>>2];uv.setXY(i,uv.getX(i)*f[0],uv.getY(i)*f[1]);}
+  const m=new THREE.Mesh(q,mat);m.position.set(x||0,y||0,z||0);m.castShadow=cast!==false;m.receiveShadow=true;(parent||scene).add(m);return m;}
+function model(k,x,y,z,ry,s,parent){const o=MD[k].clone(true);o.position.set(x,y,z);o.rotation.y=ry||0;if(s!=null){typeof s==='number'?o.scale.setScalar(s):o.scale.set(s[0],s[1],s[2]);}
+  o.traverse(m=>{if(m.isMesh){m.castShadow=!m.material.transparent;m.receiveShadow=true;}});(parent||scene).add(o);return o;}
+function onWall(o,wall,u,y,off){off=off==null?.01:off;
+  if(wall==='N'){o.position.set(u,y,-HD+off);}
+  if(wall==='S'){o.position.set(u,y,HD-off);o.rotation.y=PI;}
+  if(wall==='W'){o.position.set(-HW+off,y,u);o.rotation.y=PI/2;}
+  if(wall==='E'){o.position.set(HW-off,y,u);o.rotation.y=-PI/2;}
+  scene.add(o);return o;}
+const hits=[],markers=[],INV=new THREE.MeshBasicMaterial({visible:false});
+function hit(id,x,y,z,w,h,d){const m=new THREE.Mesh(g.box,INV);m.position.set(x,y,z);m.scale.set(w,h,d);m.userData.ex=id;scene.add(m);hits.push(m);return m;}
+function marker(id,x,y,z){const n=EX.findIndex(e=>e.id===id)+1;const [c,q]=cv(96);
+  q.fillStyle='rgba(20,12,8,.9)';q.beginPath();q.arc(48,48,46,0,7);q.fill();q.fillStyle='#e6dcc2';q.beginPath();q.arc(48,48,40,0,7);q.fill();
+  q.strokeStyle='#8a6f3a';q.lineWidth=3;q.beginPath();q.arc(48,48,34,0,7);q.stroke();
+  q.fillStyle='#3a1512';q.textAlign='center';q.textBaseline='middle';q.font='400 44px '+FELL;q.fillText(n,48,51);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:ctex(c),toneMapped:false,opacity:.92}));s.scale.set(.13,.13,1);s.position.set(x,y,z);s.userData.ex=id;s.userData.by=y;s.userData.ph=n;scene.add(s);markers.push(s);hits.push(s);}
+
+/* ---------- procedural geometry ---------- */
+function shellGeo(turns,grow,rise,tube,ribs,ribAmp){const seg=Math.round(turns*36),rs=10,pos=[],idx=[],T=turns*PI*2;
+  for(let i=0;i<=seg;i++){const t=i/seg*T,e=Math.exp(grow*(t-T)),Rr=.5*e,tr=tube*e*(1+(ribAmp||0)*Math.sin(t*(ribs||0))),y=rise*(1-e);
+    for(let j=0;j<=rs;j++){const f=j/rs*PI*2,r=Rr+tr*Math.cos(f);pos.push(r*Math.cos(t),y+tr*Math.sin(f),r*Math.sin(t));}}
+  for(let i=0;i<seg;i++)for(let j=0;j<rs;j++){const a=i*(rs+1)+j,b=a+rs+1;idx.push(a,b,a+1,b,b+1,a+1);}
+  const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));q.setIndex(idx);q.computeVertexNormals();return q;}
+function fanGeo(n,ribs,dome){const pos=[],idx=[],nu=30,nv=8;for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){const a=(i/nu-.5)*2.5,v=j/nv,rad=v*(1-.12*Math.abs(Math.sin(a*ribs/2)));
+    pos.push(rad*Math.sin(a)*.5,dome*Math.sin(PI*Math.min(1,v*1.1))*(1-.25*a*a/1.6)+.012*Math.cos(a*ribs)*v,-rad*Math.cos(a)*.5+.25);}
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=i*(nv+1)+j,b=a+nv+1;idx.push(a,b,a+1,b,b+1,a+1);}
+  const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));q.setIndex(idx);q.computeVertexNormals();return q;}
+function extr(pts,depth,bevel){const s=new THREE.Shape();pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1]));
+  const q=new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:!!bevel,bevelSize:bevel||0,bevelThickness:bevel||0,bevelSegments:2});q.translate(0,0,-depth/2);return q;}
+g.amm=shellGeo(3.2,.125,0,.2,34,.07);g.naut=shellGeo(2.2,.19,0,.3,0,0);g.whelk=shellGeo(4.5,.11,1.25,.34,9,.05);g.snail=shellGeo(3,.16,.5,.4,0,0);
+g.fan=fanGeo(0,16,.16);g.tooth=extr([[0,.62],[.2,.3],[.36,-.05],[.42,-.3],[.2,-.22],[0,-.32],[-.2,-.22],[-.42,-.3],[-.36,-.05],[-.2,.3]],.12,.03);
+g.star=extr(Array.from({length:10},(_,i)=>{const a=i*PI/5+PI/2,r=i%2?.17:.5;return [Math.cos(a)*r,Math.sin(a)*r];}),.07,.03);
+g.leaf=extr([[0,0],[.12,.2],[.14,.5],[0,1],[-.14,.5],[-.12,.2]],.004,0);
+
+/* ---------- drawn textures ---------- */
+function paper(q,w,h,tone){q.fillStyle=tone||'#e6d8b8';q.fillRect(0,0,w,h);for(let i=0;i<70;i++){q.fillStyle='rgba(120,84,40,'+rr(.02,.09)+')';q.beginPath();q.arc(rr(0,w),rr(0,h),rr(1,w*.05),0,7);q.fill();}
+  const gr=q.createRadialGradient(w/2,h/2,w*.2,w/2,h/2,w*.8);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(90,60,20,.28)');q.fillStyle=gr;q.fillRect(0,0,w,h);}
+function butterflyTex(sp){const [c,q]=cv(220,170);for(let side=0;side<2;side++){q.save();if(side){q.translate(220,0);q.scale(-1,1);}
+    const fore=()=>{q.beginPath();q.moveTo(108,70);q.bezierCurveTo(130,30,170,8,206,14);q.bezierCurveTo(204,46,190,74,168,88);q.bezierCurveTo(146,94,124,90,108,84);q.closePath();};
+    const hind=()=>{q.beginPath();q.moveTo(108,82);q.bezierCurveTo(140,84,172,92,178,112);q.bezierCurveTo(176,132,160,146,146,150);if(sp.tail){q.lineTo(150,sp.tail>1?168:164);q.lineTo(140,150);}q.bezierCurveTo(126,146,112,124,108,104);q.closePath();};
+    [fore,hind].forEach(f=>{f();q.fillStyle=sp.base;q.fill();q.save();f();q.clip();
+      if(sp.stripes){q.strokeStyle=sp.edge;q.lineWidth=sp.stripes>4?5:7;for(let i=0;i<sp.stripes;i++){q.beginPath();q.moveTo(118+i*86/sp.stripes,0);q.lineTo(112+i*60/sp.stripes,170);q.stroke();}}
+      if(sp.veins){q.strokeStyle=sp.edge;q.lineWidth=2.4;for(let i=0;i<9;i++){q.beginPath();q.moveTo(108,78);q.lineTo(108+130*Math.cos(-1.1+i*.33),78+130*Math.sin(-1.1+i*.33));q.stroke();}}
+      if(sp.sheen){const gr=q.createRadialGradient(150,100,4,150,100,70);gr.addColorStop(0,sp.sheen);gr.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=gr;q.fillRect(0,0,220,170);}
+      f();q.strokeStyle=sp.edge;q.lineWidth=sp.margin||16;q.stroke();
+      if(sp.spot){q.fillStyle=sp.spot;for(let i=0;i<7;i++){q.beginPath();q.arc(198-i*5.5,24+i*10,2.6,0,7);q.fill();q.beginPath();q.arc(172-i*5,118+i*5,2.8,0,7);q.fill();}}
+      if(sp.eye){q.fillStyle=sp.eye;q.beginPath();q.arc(150,56,6,0,7);q.arc(146,116,6,0,7);q.fill();q.fillStyle='#1a1410';q.beginPath();q.arc(150,56,2.5,0,7);q.arc(146,116,2.5,0,7);q.fill();}
+      q.restore();});q.restore();}
+  q.fillStyle='#17120e';q.beginPath();q.ellipse(110,84,5,30,0,0,7);q.fill();q.beginPath();q.arc(110,52,6,0,7);q.fill();
+  q.strokeStyle='#17120e';q.lineWidth=1.3;q.beginPath();q.moveTo(108,48);q.quadraticCurveTo(100,26,92,22);q.moveTo(112,48);q.quadraticCurveTo(120,26,128,22);q.stroke();
+  const t=ctex(c);return new THREE.MeshStandardMaterial({map:t,transparent:true,alphaTest:.4,side:THREE.DoubleSide,roughness:.8});}
+const BFLY={tiger:{base:'#f1c232',edge:'#15100b',stripes:4,tail:1,spot:'#f1c232'},zebra:{base:'#ebe7d4',edge:'#15100b',stripes:7,tail:2,margin:9},monarch:{base:'#df7a1c',edge:'#15100b',veins:1,spot:'#f5f0e0'},
+  luna:{base:'#b6d99c',edge:'#7b5a78',margin:5,tail:2,eye:'#e9d98a'},purple:{base:'#141c3a',edge:'#0b0d18',sheen:'rgba(60,140,230,.9)',spot:'#e0762a',margin:8},sulphur:{base:'#f0df4a',edge:'#b98d2a',margin:4}};
+function featherTex(col,bar,tip){const [c,q]=cv(56,220);q.translate(28,0);q.fillStyle=col;q.beginPath();q.moveTo(0,8);q.bezierCurveTo(26,40,24,150,3,196);q.lineTo(-3,196);q.bezierCurveTo(-22,150,-24,40,0,8);q.fill();
+  q.globalCompositeOperation='source-atop';if(bar){q.fillStyle=bar;for(let y=24;y<190;y+=22)q.fillRect(-28,y,56,8);}if(tip){q.fillStyle=tip;q.fillRect(-28,0,56,30);}
+  q.strokeStyle='rgba(0,0,0,.22)';q.lineWidth=.8;for(let y=14;y<196;y+=3.5){q.beginPath();q.moveTo(0,y+8);q.lineTo(26,y-10);q.moveTo(0,y+8);q.lineTo(-26,y-10);q.stroke();}
+  q.globalCompositeOperation='source-over';q.strokeStyle='#e9e2cf';q.lineWidth=2;q.beginPath();q.moveTo(0,10);q.lineTo(0,218);q.stroke();
+  return new THREE.MeshStandardMaterial({map:ctex(c),transparent:true,alphaTest:.35,side:THREE.DoubleSide,roughness:.7});}
+function herbTex(kind,name,place){const [c,q]=cv(320,460);paper(q,320,460,'#e9dcbc');q.strokeStyle='#4f5a2c';q.fillStyle='#5f6a33';q.lineCap='round';
+  const leaf=(x,y,a,l,w,col)=>{q.save();q.translate(x,y);q.rotate(a);q.fillStyle=col||'#5f6a33';q.beginPath();q.moveTo(0,0);q.quadraticCurveTo(w,-l*.5,0,-l);q.quadraticCurveTo(-w,-l*.5,0,0);q.fill();q.strokeStyle='rgba(40,40,10,.5)';q.lineWidth=.8;q.beginPath();q.moveTo(0,0);q.lineTo(0,-l);q.stroke();q.restore();};
+  if(kind==='fern'){q.lineWidth=3;q.beginPath();q.moveTo(150,410);q.quadraticCurveTo(170,220,150,50);q.stroke();for(let i=0;i<22;i++){const y=380-i*15,l=92*Math.sin((i+2)/25*PI),x=152+Math.sin(i/22*2.2)*9;leaf(x,y,1.25,l,7);leaf(x,y,-1.25,l,7);
+      for(let k=1;k<5;k++){leaf(x+l*k/5,y-l*k/16,.3,9,3);leaf(x-l*k/5,y-l*k/16,-.3,9,3);}}}
+  if(kind==='branch'){q.lineWidth=3;q.strokeStyle='#5a4326';q.beginPath();q.moveTo(120,420);q.bezierCurveTo(200,320,90,200,190,60);q.stroke();
+    for(let i=0;i<11;i++){const t=i/11,x=120+70*Math.sin(t*4)*(1-t)+70*t,y=410-t*340;leaf(x,y,(i%2?1:-1)*(.9+R()*.3),60,17);}
+    [[190,60],[150,150],[205,215]].forEach(p=>{for(let k=0;k<5;k++)leaf(p[0],p[1],k*1.256,20,9,'#d9b84a');q.fillStyle='#8a6a20';q.beginPath();q.arc(p[0],p[1],4,0,7);q.fill();});}
+  if(kind==='pitcher'){[[110,.0,250],[160,.06,300],[215,-.05,230]].forEach(p=>{q.save();q.translate(p[0],410);q.rotate(p[1]);q.fillStyle='#8f9a45';q.beginPath();q.moveTo(-3,0);q.lineTo(-17,-p[2]);q.quadraticCurveTo(0,-p[2]-34,26,-p[2]+6);q.lineTo(17,-p[2]);q.lineTo(3,0);q.fill();
+      q.strokeStyle='#7a2f25';q.lineWidth=1;for(let k=0;k<5;k++){q.beginPath();q.moveTo(-12+k*6,-p[2]+4);q.lineTo(-2+k,-p[2]*.5);q.stroke();}q.restore();});
+    q.strokeStyle='#5a4326';q.lineWidth=2;q.beginPath();q.moveTo(255,410);q.quadraticCurveTo(262,250,250,170);q.stroke();for(let k=0;k<5;k++)leaf(250,170,2.2+k*.5,34,10,'#d2c04a');}
+  if(kind==='palm'){q.strokeStyle='#6a5a2a';q.lineWidth=5;q.beginPath();q.moveTo(160,430);q.lineTo(160,280);q.stroke();for(let i=0;i<23;i++)leaf(160,285,-1.4+i*.127,215-Math.abs(i-11)*5,8,'#7d8040');}
+  for(let i=0;i<4;i++){q.fillStyle='rgba(250,246,230,.9)';q.save();q.translate(rr(90,230),rr(90,400));q.rotate(rr(-1,1));q.fillRect(-16,-3,32,6);q.restore();}
+  q.fillStyle='#f2ead2';q.fillRect(176,378,128,66);q.strokeStyle='#3a2d20';q.lineWidth=1;q.strokeRect(179,381,122,60);q.fillStyle='#2a2018';q.textAlign='center';
+  q.font='15px '+SCRIPT;q.fillText(name,240,404);q.font='italic 11px '+FELL;q.fillText(place,240,422);q.fillText('leg. ipse',240,435);
+  q.strokeStyle='rgba(140,40,30,.6)';q.lineWidth=1.5;q.beginPath();q.ellipse(52,44,30,18,0,0,7);q.stroke();q.fillStyle='rgba(140,40,30,.7)';q.font='10px '+FELL;q.fillText('HERB. CAROL.',52,48);return c;}
+function labelTex(text,w,h,font){const [c,q]=cv(w||160,h||56);q.fillStyle='#e9dfc4';q.fillRect(0,0,c.width,c.height);q.fillStyle='#2a2018';q.textAlign='center';q.textBaseline='middle';q.font=font||('400 22px '+FELL);q.fillText(text,c.width/2,c.height/2+1);return ctex(c);}
+
+/* ---------- compound specimens ---------- */
+function bird(B,x,y,z,ry,s,c){B.push(x,y,z,ry,s);
+  B.add(g.sph,c.body,0,.075,0,0,[.065,.07,.12],-.55);if(c.belly)B.add(g.sph,c.belly,0,.068,.016,0,[.056,.06,.1],-.55);
+  B.add(g.sph,c.head||c.body,0,.128,.052,0,.056);B.add(g.cone,c.beak,0,.124,.092,0,[.016,c.bill||.034,.016],PI/2);
+  B.add(g.box,c.tail||c.wing,0,.025,-.085,0,[.034,.007,.1],.55);
+  [-1,1].forEach(k=>{B.add(g.sph,c.wing,k*.034,.078,-.012,0,[.022,.055,.115],-.6);B.add(g.sph,'#080606',k*.022,.136,.072,0,.009);B.add(g.cyl,'#3d3026',k*.014,.012,.004,0,[.005,.05,.005]);});
+  if(c.crest)B.add(g.cone,c.crest,0,.172,.03,0,[.026,.06,.03],-.6);if(c.face)B.add(g.sph,c.face,0,.126,.066,0,[.05,.046,.03]);
+  B.pop();}
+const BIRDS={cardinal:{body:'#b3221c',wing:'#8a1f1a',beak:'#d8722a',crest:'#b3221c',face:'#1a1010'},jay:{body:'#3f6cb0',belly:'#d9d6cf',wing:'#2b4f93',beak:'#16181d',crest:'#3f6cb0'},
+  bunting:{body:'#b8322a',head:'#2f4fa8',wing:'#7fae3a',beak:'#8a8a8a'},finch:{body:'#e3c22e',wing:'#16130f',beak:'#d99a50',head:'#e3c22e'},bluebird:{body:'#3d6fc0',belly:'#b9653a',wing:'#2f58a3',beak:'#191919'},
+  parakeet:{body:'#4f9a3a',belly:'#6fb24a',head:'#e6c62e',face:'#de6a1e',wing:'#3c7d30',tail:'#3c7d30',beak:'#e8dcc0',bill:.026},ivory:{body:'#0f0e10',wing:'#e9e4d6',beak:'#e9e0c4',crest:'#b3201a',bill:.06}};
+function perch(k,x,y,z,h){k.matte.add(g.cyl,'#2c1d12',x,y+.012,z,0,[.12,.024,.12]).add(g.cyl,'#4a3524',x,y+h/2,z,0,[.016,h,.016]).add(g.cyl,'#4a3524',x,y+h,z,0,[.014,.16,.014],0,PI/2);}
+function owl(k,x,y,z,ry,s){const B=k.matte;B.push(x,y,z,ry,s);B.add(g.sph,'#8c6a44',0,.13,0,0,[.15,.24,.14]).add(g.sph,'#d9c9a6',0,.12,.03,0,[.12,.2,.1]).add(g.sph,'#9a7850',0,.27,.01,0,[.15,.13,.13]);
+  [-1,1].forEach(q=>{B.add(g.sph,'#e9dfc6',q*.035,.275,.05,0,[.07,.075,.04]);k.gloss.add(g.sph,'#0a0806',x+q*.035*s*Math.cos(ry),y+.278*s,z+.07*s,0,.022*s);B.add(g.sph,'#7a5a3a',q*.075,.12,-.01,0,[.05,.2,.11]);B.add(g.cone,'#8c6a44',q*.05,.335,0,0,[.03,.05,.03]);});
+  B.add(g.cone,'#c9a04a',0,.255,.075,0,[.018,.03,.018],PI*.9);B.pop();}
+function jar(k,x,y,z,r,h,what,col){k.glass.add(g.cyl,'#dfe8e2',x,y+h/2,z,0,[r*2,h,r*2]);k.liquid.add(g.cyl,col||'#b98a3a',x,y+h*.44,z,0,[r*1.86,h*.84,r*1.86]);
+  k.matte.add(g.cyl,'#2a2019',x,y+h+.012,z,0,[r*2.06,.03,r*2.06]).add(g.box,'#e6dcc0',x,y+h*.3,z-r*.99,0,[r*1.1,h*.2,.004]);const B=k.satin;
+  if(what==='snake'){const c=pick(['#6a5a32','#8a7a52','#4a4030','#9a6a3a']);for(let i=0;i<26;i++){const a=i*.62,rad=r*.62*(1-i*.004);B.add(g.sph,c,x+Math.cos(a)*rad,y+h*.1+i*h*.027,z+Math.sin(a)*rad,0,r*.42);}}
+  if(what==='fish'){B.add(g.sph,'#9a9a84',x,y+h*.45,z,0,[r*.55,h*.5,r*.9]).add(g.cone,'#8a8a74',x,y+h*.12,z,0,[r*.2,h*.2,r*.8],PI);}
+  if(what==='frog'){B.add(g.sph,'#6a7a4a',x,y+h*.4,z,0,[r*1.1,h*.3,r*.9]);[-1,1].forEach(q=>B.add(g.sph,'#5a6a3e',x+q*r*.5,y+h*.22,z,0,[r*.3,h*.3,r*.3]));}
+  if(what==='seeds'){k.matte.add(g.cyl,col,x,y+h*.3,z,0,[r*1.85,h*.56,r*1.85]);}}
+function books(k,x,y,z,n,ry){let yy=y;for(let i=0;i<n;i++){const w=rr(.2,.28),h=rr(.03,.055),d=rr(.14,.2),c=pick(['#4a2218','#2d3524','#5a3a1e','#2a2233','#6a4a2a','#3a1a1a']);
+    k.matte.add(g.box,c,x,yy+h/2,z,ry+rr(-.25,.25),[w,h,d]);k.matte.add(g.box,'#d9cba8',x,yy+h/2,z,ry,[w*.96,h*.72,d*.96]);k.brass.add(g.box,'#b8964a',x,yy+h/2,z,ry,[w*.99,h*.1,d*1.005]);yy+=h;}return yy;}
+function candle(k,x,y,z,h){k.brass.add(g.cyl,'#b8964a',x,y+.01,z,0,[.1,.02,.1]).add(g.cyl,'#b8964a',x,y+.04,z,0,[.03,.06,.03]);k.satin.add(g.cyl,'#e9e0c8',x,y+.07+h/2,z,0,[.024,h,.024]);
+  const f=new THREE.Mesh(g.sph,new THREE.MeshBasicMaterial({color:0xffc060,toneMapped:false}));f.scale.set(.016,.045,.016);f.position.set(x,y+.1+h,z);scene.add(f);
+  const l=new THREE.PointLight(0xffa550,.9,5,2);l.position.set(x,y+.14+h,z);scene.add(l);flick.push([l,.9,f]);}
+const flick=[];
+function coral(B,x,y,z,s,col,depth){(function br(px,py,pz,dx,dy,dz,len,rad,d){const ex=px+dx*len,ey=py+dy*len,ez=pz+dz*len;const dir=new THREE.Vector3(dx,dy,dz),qt=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir),e=new THREE.Euler().setFromQuaternion(qt,'YXZ');
+    B.add(g.hex,col,(px+ex)/2,(py+ey)/2,(pz+ez)/2,e.y,[rad,len,rad],e.x,e.z);if(d<=0)return;const n=d>2?2:(R()<.7?2:3);
+    for(let i=0;i<n;i++){const v=new THREE.Vector3(dx+rr(-.7,.7),dy+rr(.1,.5),dz+rr(-.5,.5)).normalize();br(ex,ey,ez,v.x,v.y,v.z,len*rr(.62,.82),rad*.72,d-1);}})(x,y,z,0,1,0,.07*s,.022*s,depth||4);}
+function skull(k,x,y,z,ry,s){const B=k.satin,c='#bdaf8f';B.push(x,y,z,ry,s);B.add(g.sph,c,0,.1,-.01,0,[.15,.14,.18]).add(g.sph,c,0,.065,.05,0,[.12,.09,.1]).add(g.box,c,0,.022,.055,0,[.085,.04,.06]).add(g.box,'#b3a585',0,.0,.045,0,[.08,.03,.07]);
+  k.matte.push(x,y,z,ry,s);[-1,1].forEach(q=>k.matte.add(g.sph,'#120d0a',q*.032,.078,.092,0,[.038,.04,.03]));k.matte.add(g.cone,'#120d0a',0,.05,.1,0,[.022,.03,.02]);for(let i=0;i<7;i++)k.matte.add(g.box,'#cfc4a6',(i-3)*.011,.018,.086,0,[.009,.014,.006]);k.matte.pop();B.pop();}
+function hourglass(k,x,y,z){k.matte.add(g.cyl,'#3a2416',x,y+.01,z,0,[.11,.02,.11]).add(g.cyl,'#3a2416',x,y+.23,z,0,[.11,.02,.11]);for(let i=0;i<3;i++)k.matte.add(g.cyl,'#4a3020',x+Math.cos(i*2.09)*.046,y+.12,z+Math.sin(i*2.09)*.046,0,[.008,.21,.008]);
+  k.glass.add(g.cone,'#e6efe9',x,y+.07,z,0,[.08,.1,.08],PI).add(g.cone,'#e6efe9',x,y+.17,z,0,[.08,.1,.08]);k.matte.add(g.cone,'#d9c08a',x,y+.045,z,0,[.05,.05,.05]);}
+function hcrab(B,x,y,z,ry,s,rx){B.push(x,y,z,ry,s,rx||0);B.add(g.dome,'#5a4428',0,0,.05,0,[.3,.12,.26]).add(g.dome,'#4f3b22',0,0,-.1,0,[.2,.08,.2]).add(g.cone,'#4a361e',0,.012,-.32,0,[.02,.3,.02],-PI/2);B.pop();}
+function bone(B,x,y,z,ry,l,r){const c=pick(['#b9ab8b','#ad9f80','#c4b696']);B.push(x,y,z,ry);B.add(g.cyl,c,0,r,0,0,[r*1.3,l,r*1.3],0,PI/2).add(g.sph,c,l/2,r,0,0,[r*2.6,r*2.2,r*2.8]).add(g.sph,c,-l/2,r,0,0,[r*2.4,r*2,r*2.4]);B.pop();}
+function crystals(k,x,y,z,col,n,s,tr){const B=tr?k.gloss:k.gloss;k.matte.add(g.ico,'#5a5048',x,y+.012*s,z,rr(0,3),[.14*s,.04*s,.11*s]);
+  for(let i=0;i<n;i++){const h=rr(.04,.11)*s,r=rr(.014,.026)*s,a=rr(0,6.28),d=rr(0,.04)*s,tx=rr(-.4,.4),tz=rr(-.4,.4);B.push(x+Math.cos(a)*d,y+.02*s,z+Math.sin(a)*d,0,1,tx,tz);B.add(g.hex,col,0,h/2,0,0,[r*2,h,r*2]).add(g.tip,col,0,h+r*.7,0,0,[r*2,r*1.4,r*2]);B.pop();}}
+
+/* =====================================================  BUILD  ===================================================== */
+let lampLight;
+function build(){
+  const pm=new THREE.PMREMGenerator(renderer);TX.env.mapping=THREE.EquirectangularReflectionMapping;scene.environment=pm.fromEquirectangular(TX.env).texture;pm.dispose();
+  const ENV=.38;
+  const sm=(o)=>new THREE.MeshStandardMaterial(Object.assign({envMapIntensity:ENV},o));
+  const M={rose:sm({map:TX.rose_d,roughnessMap:TX.rose_r,color:L('#8a6a5a')}),dark:sm({map:TX.dark_d,normalMap:TX.dark_n,roughness:.6,color:L('#7a6a5a')}),
+    worn:sm({map:TX.worn_d,roughness:.7}),leather:sm({map:TX.leather_d,normalMap:TX.leather_n,roughness:.55}),gilt:sm({color:L('#b08a3e'),metalness:1,roughness:.38,envMapIntensity:1}),
+    black:sm({color:L('#0c0907'),roughness:.9}),paper:sm({color:L('#e6dabb'),roughness:.9}),glass:new THREE.MeshStandardMaterial({color:0xffffff,roughness:.03,transparent:true,opacity:.14,depthWrite:false,envMapIntensity:1.4})};
+  const K=kit();   // one shared set of merged meshes for everything static
+
+  /* ----- shell of the room ----- */
+  (function(){
+    const wallMat=sm({map:TX.plaster_d,normalMap:TX.plaster_n,roughnessMap:TX.plaster_r,color:L('#a8847a')});
+    const wall=(len)=>{const q=new THREE.PlaneGeometry(len,H),uv=q.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*len/2.4,uv.getY(i)*H/2.4);const m=new THREE.Mesh(q,wallMat);m.receiveShadow=true;return m;};
+    onWall(wall(W),'N',0,H/2,0);onWall(wall(W),'S',0,H/2,0);onWall(wall(D),'W',0,H/2,0);onWall(wall(D),'E',0,H/2,0);
+    const fq=new THREE.PlaneGeometry(W,D),fu=fq.attributes.uv;for(let i=0;i<fu.count;i++)fu.setXY(i,fu.getX(i)*3.2,fu.getY(i)*2.7);
+    const floor=new THREE.Mesh(fq,sm({map:TX.floor_d,normalMap:TX.floor_n,roughnessMap:TX.floor_r,color:L('#9a8a7a'),envMapIntensity:.5}));floor.rotation.x=-PI/2;floor.receiveShadow=true;floor.userData.floor=true;scene.add(floor);hits.push(floor);
+    const ceil=new THREE.Mesh(new THREE.PlaneGeometry(W,D),sm({color:L('#4a3d30'),roughness:1}));ceil.rotation.x=PI/2;ceil.position.y=H;scene.add(ceil);
+    [-2.5,-.75,1.0,2.75].forEach(z=>tbox(W,.24,.2,M.dark,0,H-.12,z,null,false));
+    [['N',W],['S',W],['W',D],['E',D]].forEach(a=>{const o=new THREE.Group();tbox(a[1],.92,.04,M.dark,0,.46,.02,o,false);tbox(a[1],.05,.07,M.dark,0,.945,.035,o,false);tbox(a[1],.12,.06,M.dark,0,H-.3,.03,o,false);
+      for(let x=-a[1]/2+.45;x<a[1]/2;x+=.9)tbox(.035,.8,.015,M.dark,x,.46,.045,o,false);onWall(o,a[0],0,0,0);});
+    // rug
+    const [c,q]=cv(600,430);q.fillStyle='#4a1614';q.fillRect(0,0,600,430);[[10,'#1c2238',14],[28,'#a8843a',4],[40,'#6a2a1c',20],[66,'#a8843a',3]].forEach(b=>{q.strokeStyle=b[1];q.lineWidth=b[2];q.strokeRect(b[0],b[0],600-2*b[0],430-2*b[0]);});
+    for(let i=0;i<150;i++){const x=rr(80,520),y=rr(80,350);q.fillStyle=pick(['#1c2238','#a8843a','#7a3a22','#28402e','#c9b88a']);q.save();q.translate(x,y);q.rotate(PI/4);q.fillRect(-5,-5,10,10);q.restore();}
+    q.fillStyle='#1c2238';q.beginPath();q.ellipse(300,215,120,80,0,0,7);q.fill();q.strokeStyle='#a8843a';q.lineWidth=3;for(let i=0;i<8;i++){q.beginPath();q.ellipse(300,215,110,26,i*PI/8,0,7);q.stroke();}
+    for(let i=0;i<2600;i++){q.fillStyle='rgba('+pick(['0,0,0','60,40,20','200,180,140'])+','+rr(.03,.14)+')';q.fillRect(rr(0,600),rr(0,430),rr(2,14),1.5);}
+    const rug=new THREE.Mesh(new THREE.PlaneGeometry(4.4,3.15),sm({map:ctex(c),roughness:1,envMapIntensity:.15}));rug.rotation.x=-PI/2;rug.position.set(0,.006,.45);rug.receiveShadow=true;rug.userData.floor=true;scene.add(rug);hits.push(rug);
+    // door, south wall
+    const d=new THREE.Group();tbox(1.0,2.15,.05,M.dark,0,1.075,.03,d,false);[[-.22,1.5],[.22,1.5],[-.22,.55],[.22,.55]].forEach(p=>tbox(.34,.8,.02,M.rose,p[0],p[1],.06,d,false));tbox(1.16,.1,.08,M.dark,0,2.2,.04,d,false);
+    [-.55,.55].forEach(x=>tbox(.08,2.2,.08,M.dark,x,1.1,.04,d,false));K.brass.push(-2.9,0,HD-.01,PI);K.brass.add(g.sph,'#b8964a',.38,1.02,.1,0,.06);K.brass.pop();onWall(d,'S',-2.9,0,0);
+  })();
+
+  /* ----- window, daylight and dust ----- */
+  (function(){
+    const [c,q]=cv(128,160);const gr=q.createLinearGradient(0,0,0,160);gr.addColorStop(0,'#fffaf0');gr.addColorStop(.55,'#f6f0dc');gr.addColorStop(1,'#cfdcae');q.fillStyle=gr;q.fillRect(0,0,128,160);
+    for(let i=0;i<40;i++){q.fillStyle='rgba(120,150,80,'+rr(.1,.35)+')';q.beginPath();q.arc(rr(0,128),rr(95,170),rr(6,20),0,7);q.fill();}
+    const o=new THREE.Group(),pane=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.7),new THREE.MeshBasicMaterial({map:ctex(c),toneMapped:false}));pane.position.z=.01;o.add(pane);
+    [[0,.9,1.5,.1],[0,-.9,1.6,.12],[-.7,0,.1,1.9],[.7,0,.1,1.9],[0,0,.04,1.7],[0,.28,1.3,.04],[0,-.28,1.3,.04]].forEach(b=>tbox(b[2],b[3],.1,M.dark,b[0],b[1],.05,o,false));tbox(1.6,.05,.22,M.dark,0,-.96,.11,o,false);
+    onWall(o,'W',-.4,2.0,0);
+    const sun=new THREE.SpotLight(0xfff0d8,2.0,16,.42,.7,1.2);sun.position.set(-7.4,4.3,-.4);sun.target.position.set(.2,.3,.5);sun.castShadow=true;sun.shadow.mapSize.set(coarse?1024:2048,coarse?1024:2048);
+    sun.shadow.camera.near=2;sun.shadow.camera.far=14;sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;scene.add(sun);scene.add(sun.target);
+    scene.add(new THREE.HemisphereLight(0x8a7460,0x1c130d,.5));
+    const fill=new THREE.PointLight(0xffd6a0,.35,9,2);fill.position.set(0,2.9,-1.6);scene.add(fill);
+    // shaft of light
+    const a=[-HW+.02,2.85,-1.05],b=[-HW+.02,2.85,.25],c2=[-HW+.02,1.15,-1.05],d2=[-HW+.02,1.15,.25],e=[-.6,.02,-.5],f=[-.6,.02,1.4],h=[.9,.02,-.5],i2=[.9,.02,1.4];
+    const sq=new THREE.BufferGeometry();sq.setAttribute('position',new THREE.Float32BufferAttribute([].concat(a,b,h,b,i2,h, c2,d2,e,d2,f,e, a,c2,h,c2,e,h, b,d2,i2,d2,f,i2),3));
+    const shaft=new THREE.Mesh(sq,new THREE.MeshBasicMaterial({color:0xffe2b0,transparent:true,opacity:.028,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false}));shaft.renderOrder=5;scene.add(shaft);
+    const n=coarse?160:320,pp=new Float32Array(n*3);for(let k=0;k<n;k++){const t=R();pp[k*3]=-HW+.3+t*4.6;pp[k*3+1]=2.7-t*2.3+rr(-.5,.5);pp[k*3+2]=rr(-.9,1.2);}
+    const dq=new THREE.BufferGeometry();dq.setAttribute('position',new THREE.BufferAttribute(pp,3));
+    dust=new THREE.Points(dq,new THREE.PointsMaterial({color:0xffe6c0,size:.007,transparent:true,opacity:.4,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(dust);
+  })();
+
+  /* ----- the great cabinet, north wall: a ladder of nature ----- */
+  (function(){
+    const o=new THREE.Group(),SY=[.12,.6,1.06,1.5,1.94,2.43];
+    tbox(3.0,2.5,.02,M.black,0,1.25,-.24,o,false);[-1.5,1.5].forEach(x=>tbox(.06,2.5,.5,M.rose,x,1.25,0,o));[-.5,.5].forEach(x=>tbox(.03,2.34,.46,M.rose,x,1.27,0,o));
+    SY.forEach(y=>tbox(3.0,.035,.48,M.rose,0,y,0,o));tbox(3.2,.1,.58,M.rose,0,2.5,.02,o);tbox(3.12,.04,.54,M.dark,0,2.57,.02,o);tbox(3.08,.1,.52,M.dark,0,.05,0,o);
+    o.position.set(0,0,-HD+.26);scene.add(o);
+    const Z=-HD+.26,zb=Z-.17,zf=Z+.12,sy=i=>SY[i]+.018,B=K.matte;
+    // 1 stones
+    let y=sy(0);K.matte.add(g.amm,'#7a705e',-1.05,y+.17,zb+.03,PI/2,.2,0,.2);K.matte.add(g.amm,'#8a7a5a',.22,y+.03,zf-.05,.4,.1,PI/2);K.matte.add(g.amm,'#5e564a',-.32,y+.1,zb+.02,PI/2,.11,0,-.1);
+    crystals(K,-.2,y,Z,'#6a3fa8',11,1.3);crystals(K,1.05,y,Z-.03,'#e9e6de',9,1.5);crystals(K,.8,y,zf-.03,'#d9a03a',5,.7);
+    for(let i=0;i<7;i++)K.brass.add(g.box,'#b8a04a',.55+rr(-.07,.07),y+.03+rr(0,.03),Z+rr(-.06,.06),rr(0,3),rr(.03,.06),rr(0,1),rr(0,1));
+    [-.85,-.72,-.6].forEach((x,i)=>{K.gloss.add(g.tooth,'#2a2a2c',x,y+.07+i*.004,zf-.04-i*.02,0,[.13-i*.02,.13-i*.02,.13],-.25);K.matte.add(g.box,'#2c1d12',x,y+.012,zf-.03-i*.02,0,[.07,.024,.05]);});
+    for(let i=0;i<9;i++)K.matte.add(g.ico,pick(['#6a6258','#8a7a5e','#4a4640','#9a8a70','#5a4a3c']),rr(-1.4,1.4),y+.025,rr(zb,zf),rr(0,3),[rr(.04,.09),rr(.03,.06),rr(.04,.08)],rr(0,1));
+    K.gloss.add(g.dod,'#7a1a1c',1.3,y+.04,zf-.04,.3,.07);K.matte.add(g.dome,'#3a3632',-1.3,y,zf-.06,0,[.16,.14,.16]);K.gloss.add(g.dome,'#8a5ac0',-1.3,y+.005,zf-.06,0,[.13,.1,.13]);
+    // 2 plants
+    y=sy(1);[[-1.25,.3],[-1.08,-.2],[1.3,.5]].forEach(p=>{K.matte.push(p[0],y+.035,Z+.02,p[1],1,0,PI/2-.15);for(let i=0;i<11;i++)K.matte.add(g.dod,i%2?'#6a4a2a':'#5a3d22',0,(i-5)*.021,0,i*.7,[.075-Math.abs(i-4)*.006,.03,.075-Math.abs(i-4)*.006]);K.matte.pop();});
+    K.matte.push(-.95,y,zb+.02,0,1,-.12);for(let i=0;i<17;i++)K.matte.add(g.leaf,'#8a8448',0,.02,0,0,[.5,.36-Math.abs(i-8)*.008,1],0,-1.3+i*.163);K.matte.add(g.cyl,'#6a5a30',0,.01,0,0,[.012,.08,.012]);K.matte.pop();
+    [[-.3,'#3a2a1a',.05,.16],[-.17,'#c9a04a',.04,.12],[-.05,'#6a2a1a',.045,.14],[.08,'#d9d0b0',.035,.1],[.2,'#4a5a2a',.05,.17]].forEach(j=>jar(K,j[0],y,Z-.08,j[2],j[3],'seeds',j[1]));
+    model('antique_ceramic_vase_01',1.0,y,Z-.04,.6,.62);for(let i=0;i<9;i++){const a=rr(0,6.28),t=rr(.08,.3);K.matte.push(1.0,y+.25,Z-.04,a,1,0,t);K.matte.add(g.cyl,'#7a6a3a',0,.13,0,0,[.005,.26,.005]).add(i%3?g.sph:g.cone,i%3?'#5a4020':'#8a7448',0,.27,0,0,i%3?.03:[.05,.045,.05],PI);K.matte.pop();}
+    for(let i=0;i<14;i++)K.satin.add(g.sph,pick(['#5a3a1c','#6a4a26','#3d2a16']),-.62+rr(-.07,.07),y+.02+rr(0,.02),zf-.07+rr(-.05,.05),0,[.028,.034,.028]);K.matte.add(g.cyl,'#2c1d12',-.62,y+.008,zf-.07,0,[.2,.016,.2]);
+    [[.62,.5],[.75,.42]].forEach(p=>{K.matte.add(g.cyl,'#5a4a2a',p[0],y+p[1]*.3,zb+.08,0,[.008,p[1]*.6,.008],.2).add(g.cone,'#6a5a3a',p[0],y+p[1]*.62,zb+.14,0,[.11,.08,.11],PI+.5);});
+    const hs=new THREE.Mesh(new THREE.PlaneGeometry(.27,.39),sm({map:ctex(herbTex('fern','Osmunda cinnamomea','Wet woods, Congaree')),roughness:.9}));hs.position.set(.33,y+.2,zb+.02);hs.rotation.x=-.14;scene.add(hs);
+    [-.3,0,.3].forEach((x,i)=>K.matte.add(g.sph,'#e9e6dc',1.3+rr(-.03,.03),y+.24+i*.01,zb+.06+i*.04,0,.045).add(g.cyl,'#4a3a26',1.3,y+.12,zb+.07,0,[.006,.24,.006]));
+    // 3 the sea
+    y=sy(2);model('lambis_shell',-1.1,y,Z,.5,1.9);model('lambis_shell',.05,y,Z+.03,-2.2,1.5);model('lambis_shell',.95,y+.0,zb+.07,2.6,2.2);
+    coral(K.matte,-.74,y+.03,zb+.06,1.5,'#a8241c',4);K.matte.add(g.cyl,'#1c1410',-.74,y+.015,zb+.06,0,[.11,.03,.11]);coral(K.matte,1.3,y+.03,zb+.05,1.2,'#e6dcc8',4);K.matte.add(g.cyl,'#1c1410',1.3,y+.015,zb+.05,0,[.1,.03,.1]);coral(K.matte,-.2,y+.03,zb+.04,1.1,'#b83a26',4);K.matte.add(g.cyl,'#1c1410',-.2,y+.015,zb+.04,0,[.09,.03,.09]);
+    K.satin.add(g.naut,'#e6d6b8',.35,y+.15,zb+.05,PI/2-.3,.17);K.satin.add(g.star,'#b8763a',-.33,y+.12,zb+.01,0,.22,-.2,.3);K.satin.add(g.star,'#8a3a2a',.72,y+.02,zf-.05,0,.14,PI/2,.5);
+    [[-.62,'#d9cfb8'],[-.52,'#cfc4a8'],[.6,'#e2d8c2']].forEach((p,i)=>K.matte.add(g.cyl,p[1],p[0],y+.008+i*.003,zf-.04-i*.03,0,[.085,.012,.085]));
+    K.matte.add(g.sph,'#6a4a6a',-1.32,y+.035,zf-.05,0,[.085,.06,.085]).add(g.sph,'#7a8a5a',.5,y+.03,zf-.1,0,[.07,.05,.07]);
+    [[-.45,.3,'#d9a08a'],[.22,-.4,'#e6d0b0'],[1.12,.8,'#b86a4a']].forEach(p=>K.satin.add(g.fan,p[2],p[0],y+.005,zf-.03,p[1],.11));
+    K.satin.add(g.whelk,'#d9c8a8',-.9,y+.045,zf-.02,.8,.075,PI/2).add(g.whelk,'#c9b090',1.36,y+.04,zf-.03,2.2,.065,PI/2);hcrab(K.satin,.62,y+.14,zb+.02,0,.5,-1.25);
+    // 4 insects
+    y=sy(3);const bm={};Object.keys(BFLY).forEach(n=>bm[n]=butterflyTex(BFLY[n]));build.bm=bm;const order=['tiger','monarch','zebra','luna','purple','sulphur'];
+    [-1.0,0,1.0].forEach((x,bi)=>{const c=new THREE.Group();tbox(.5,.34,.04,M.dark,0,0,0,c);const bk=new THREE.Mesh(new THREE.PlaneGeometry(.46,.3),M.paper);bk.position.z=.021;c.add(bk);
+      for(let i=0;i<6;i++){const b=new THREE.Mesh(new THREE.PlaneGeometry(.13,.1),bm[order[(i+bi*2)%6]]);b.position.set(-.15+(i%3)*.15,.07-Math.floor(i/3)*.14,.03);c.add(b);}
+      const gl=new THREE.Mesh(new THREE.PlaneGeometry(.46,.3),M.glass);gl.position.z=.045;c.add(gl);c.position.set(x*.96,y+.19,zb+.07);c.rotation.x=-.32;scene.add(c);});
+    K.matte.add(g.sph,'#9a9080',1.33,y+.29,Z,0,[.16,.22,.16]).add(g.sph,'#857a6a',1.33,y+.25,Z,0,[.165,.06,.165]).add(g.sph,'#857a6a',1.33,y+.33,Z,0,[.15,.05,.15]).add(g.cyl,'#3a2c20',1.33,y+.41,Z,0,[.006,.04,.006]);
+    [[-.5,'#1f6a3a'],[.5,'#2a3a8a'],[-1.38,'#7a4a1a']].forEach(p=>{K.matte.add(g.cyl,'#1c1410',p[0],y+.012,zf-.03,0,[.07,.024,.07]);K.gloss.add(g.sph,p[1],p[0],y+.04,zf-.03,.4,[.03,.022,.045]);K.glass.add(g.dome,'#e6efe9',p[0],y+.024,zf-.03,0,[.065,.1,.065]);});
+    for(let i=0;i<12;i++)K.matte.add(g.hex,'#c9a03a',-.42+(i%4)*.03+(Math.floor(i/4)%2)*.015,y+.02,zf-.09+Math.floor(i/4)*.026,0,[.03,.04,.03]);
+    // 5 birds and beasts
+    y=sy(4);owl(K,-1.12,y,Z-.02,.25,1.05);K.matte.add(g.cyl,'#5a4630',-.25,y+.2,Z-.06,0,[.11,.4,.11]);bird(K.matte,-.25,y+.2,Z+.02,0,1.25,BIRDS.ivory);
+    perch(K,.22,y,Z,.16);bird(K.matte,.22,y+.165,Z,-.5,.9,BIRDS.cardinal);perch(K,.95,y,Z-.03,.2);bird(K.matte,.95,y+.205,Z-.03,.5,.95,BIRDS.jay);perch(K,1.3,y,Z+.04,.1);bird(K.matte,1.3,y+.105,Z+.04,-.3,.8,BIRDS.bunting);
+    K.matte.add(g.tor,'#5a4226',-.68,y+.03,zf-.07,0,[.2,.2,.9],PI/2);for(let i=0;i<3;i++)K.satin.add(g.sph,'#8fc0c9',-.68+Math.cos(i*2.1)*.025,y+.035,zf-.07+Math.sin(i*2.1)*.025,0,[.03,.03,.04]);
+    K.satin.add(g.dome,'#4a4428',.62,y,zf-.08,.3,[.24,.2,.3]);K.satin.add(g.sph,'#d9cdb0',-.02,y+.035,zf-.05,.5,[.06,.05,.085]).add(g.box,'#d9cdb0',.005,y+.025,zf-.0,.5,[.03,.025,.06]);
+    // top: art among the specimens
+    model('bull_head',0,2.59,Z+.02,0,1.15);model('marble_bust_01',-1.08,2.62,Z,.35,.92);model('antique_ceramic_vase_01',1.1,2.59,Z,1.2,.95);
+    for(let i=0;i<7;i++){K.matte.push(1.1,2.98,Z,rr(0,6.28),1,0,rr(.1,.45));K.matte.add(g.cyl,'#8a7a4a',0,.2,0,0,[.006,.4,.006]).add(g.sph,'#b8a878',0,.44,0,0,[.04,.12,.04]);K.matte.pop();}
+    books(K,.55,2.59,Z,3,.2);books(K,-.55,2.59,Z,2,-.3);
+    [0,1,2,3,4].forEach(i=>{hit('s'+(i+1),0,SY[i]+.23,Z,3.0,.42,.5);marker('s'+(i+1),1.42,SY[i]+.3,Z+.27);});hit('top',0,2.95,Z,3.0,.75,.5);marker('top',.45,2.72,Z+.3);
+  })();
+
+  /* ----- centre table ----- */
+  (function(){
+    model('WoodenTable_01',0,0,.45,0,[1.28,1.42,1.55]);const y=.782;
+    K.matte.add(g.box,'#17110d',-.62,y+.01,.45,.06,[.74,.02,.5]);[[-.62,.21],[-.62,.69]].forEach(p=>K.matte.add(g.box,'#17110d',p[0],y+.022,p[1],.06,[.74,.035,.02]));
+    for(let i=0;i<9;i++)bone(K.satin,-.9+(i%5)*.13+rr(-.02,.02),y+.022,.34+Math.floor(i/5)*.2+rr(-.03,.03),rr(1.2,1.9),rr(.07,.17),rr(.007,.013));
+    K.satin.add(g.rib,'#b3a585',-.42,y+.03,.47,0,[.28,.28,.5],PI/2);K.satin.add(g.fan,'#e2d2b6',-.32,y+.02,.62,1,.09).add(g.whelk,'#d0bfa0',-.36,y+.05,.3,2,.06,PI/2);
+    for(let i=0;i<5;i++)K.satin.add(g.cyl,'#b9ab8b',-.5+i*.045,y+.03,.6,0,[.03,.02,.03],PI/2).add(g.box,'#b9ab8b',-.5+i*.045,y+.045,.6,0,[.012,.03,.05]);
+    // whale vertebra
+    K.matte.add(g.cyl,'#a89a7c',-.08,y+.06,.22,.3,[.2,.12,.2]).add(g.sph,'#9c8e72',-.08,y+.125,.22,.3,[.17,.03,.17]).add(g.rib,'#a89a7c',-.08,y+.12,.22,.3,[.16,.2,1.2],0,.16).add(g.sph,'#a09276',.08,y+.07,.2,.3,[.26,.035,.1],0,.2).add(g.sph,'#a09276',-.25,y+.07,.25,.3,[.26,.035,.1],0,-.2);
+    // globe
+    const [c,q]=cv(512,256);q.fillStyle='#bfae82';q.fillRect(0,0,512,256);for(let i=0;i<16;i++){q.fillStyle=pick(['#8f8048','#7d8650','#9a7e44']);q.beginPath();const cx=rr(0,512),cy=rr(40,216);for(let k=0;k<9;k++){const a=k/9*6.28,r=rr(18,60);q.lineTo(cx+Math.cos(a)*r*1.4,cy+Math.sin(a)*r);}q.fill();}
+    q.strokeStyle='rgba(60,40,20,.35)';q.lineWidth=1;for(let i=0;i<=12;i++){q.beginPath();q.moveTo(i*512/12,0);q.lineTo(i*512/12,256);q.stroke();}for(let i=1;i<6;i++){q.beginPath();q.moveTo(0,i*256/6);q.lineTo(512,i*256/6);q.stroke();}
+    const gl=new THREE.Mesh(new THREE.SphereGeometry(.16,32,20),sm({map:ctex(c),roughness:.45,envMapIntensity:.8}));gl.position.set(.15,y+.27,.62);gl.rotation.z=.4;gl.castShadow=true;scene.add(gl);globe=gl;
+    K.brass.add(g.tor,'#b8964a',.15,y+.27,.62,PI/2,.36,0,.4);K.matte.add(g.cyl,'#2c1d12',.15,y+.012,.62,0,[.2,.024,.2]).add(g.cyl,'#3a2416',.15,y+.06,.62,0,[.03,.1,.03]);
+    let by=books(K,.8,y,.3,2,.3);skull(K,.8,by,.3,-.5,1);hourglass(K,1.0,y,.66);candle(K,.52,y,.78,.12);books(K,-1.0,y,.78,4,.9);
+    K.satin.add(g.dome,'#4a4628',-.18,y,.76,.6,[.3,.2,.36]);K.matte.add(g.amm,'#6e6452',.42,y+.03,.42,0,.13,PI/2);
+    const mg=model('magnifying_glass_01',.6,y+.012,.14,.8,1);mg.rotation.x=-PI/2;model('seadogs_compass',.2,y,.12,.5,1.5);
+    if(ART.loose){const p=new THREE.Mesh(new THREE.PlaneGeometry(.34,.34*ART.loose.h/ART.loose.w),sm({map:ART.loose.tex,roughness:.9}));p.rotation.x=-PI/2;p.rotation.z=.25;p.position.set(.45,y+.004,.2);p.receiveShadow=true;scene.add(p);}
+    hit('bones',-.62,y+.08,.45,.8,.16,.55);marker('bones',-.95,y+.2,.2);hit('skull',.9,y+.2,.45,.45,.4,.6);marker('skull',.62,y+.36,.3);hit('globe',.15,y+.25,.62,.36,.5,.36);marker('globe',.15,y+.52,.62);
+    // under and around the table
+    model('wicker_basket_01',-.6,0,1.3,.3,1.7);model('lambis_shell',-.62,.14,1.3,1,1.8);K.satin.add(g.whelk,'#d9c8a8',-.45,.2,1.25,.5,.09,PI/2).add(g.whelk,'#c0aa88',-.75,.2,1.38,2.5,.08,PI/2).add(g.snail,'#d8cdb8',-.55,.2,1.42,1,.07);
+    K.satin.add(g.fan,'#e6dcc6',.15,.0,1.32,.5,.42).add(g.fan,'#d9cdb4',.3,.02,1.45,2.9,.38);hcrab(K.satin,.85,.0,1.3,2.6,1.05);
+    K.matte.add(g.amm,'#6a6050',-1.32,.3,.98,PI/2,.33,0,.25);K.satin.add(g.whelk,'#cdb898',1.2,.07,1.25,1,.12,PI/2).add(g.whelk,'#d9c9aa',1.32,.06,1.05,3,.1,PI/2);
+    hit('shore',0,.18,1.35,2.2,.36,.5);marker('shore',.05,.42,1.4);
+  })();
+
+  /* ----- desk by the window ----- */
+  (function(){
+    model('WoodenTable_01',-4.02,0,-.4,PI/2,[1.0,1.36,1.25]);const y=.752;model('WoodenChair_01',-3.22,0,-.5,-PI/2+.25,.52);
+    model('vintage_microscope',-4.05,y,-1.05,.9,.95);
+    const [c,q]=cv(520,360);paper(q,520,360,'#e9dfc2');const gr=q.createLinearGradient(230,0,290,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.5,'rgba(40,20,0,.4)');gr.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=gr;q.fillRect(230,0,60,360);
+    q.fillStyle='#2a1c12';q.font='13px '+SCRIPT;['May 14th. Fair, wind S.W.','Took the canoe up the Santee','at first light. Parakeets in','the cypress, some hundreds,','very noisy. Shot none. Found','the yellow trumpet in flower','in the wet savanna and a','great tooth, black as jet,','in the river bank.'].forEach((s,i)=>q.fillText(s,22,48+i*31));
+    q.strokeStyle='#2a1c12';q.lineWidth=1.3;q.beginPath();for(let t=0;t<16;t+=.1){const r=3+t*3.4;q.lineTo(395+Math.cos(t)*r,120+Math.sin(t)*r*.8);}q.stroke();
+    q.beginPath();q.moveTo(330,330);q.quadraticCurveTo(360,260,340,200);q.stroke();for(let i=0;i<9;i++){q.beginPath();q.moveTo(338+i*1.5,318-i*13);q.lineTo(372-i*2,304-i*13);q.moveTo(338+i*1.5,318-i*13);q.lineTo(312+i*2,300-i*13);q.stroke();}
+    q.font='11px '+SCRIPT;q.fillText('Fig. 1',430,190);q.fillText('Fig. 2',380,340);q.fillText('a whelk, nat. size',400,210);
+    const jn=new THREE.Mesh(new THREE.PlaneGeometry(.46,.32),sm({map:ctex(c),roughness:.9}));jn.rotation.x=-PI/2;jn.rotation.z=PI/2-.08;jn.position.set(-3.92,y+.026,-.45);jn.receiveShadow=true;scene.add(jn);
+    K.matte.add(g.box,'#3a2416',-3.92,y+.012,-.45,-.08,[.33,.024,.47]);
+    K.gloss.add(g.cyl,'#14110f',-4.28,y+.03,-.12,0,[.06,.06,.06]);K.matte.add(g.cone,'#e9e4d8',-4.24,y+.16,-.1,0,[.03,.26,.006],.3,.5);candle(K,-4.3,y,-.78,.14);
+    // press and herbarium sheet
+    K.matte.add(g.box,'#6a4a2a',-4.05,y+.012,.3,.1,[.3,.024,.42]).add(g.box,'#e2d6b6',-4.05,y+.05,.3,.1,[.28,.05,.4]).add(g.box,'#6a4a2a',-4.05,y+.088,.3,.1,[.3,.024,.42]);[-.12,.12].forEach(d=>K.matte.add(g.box,'#2c1d12',-4.05,y+.05,.3+d,.1,[.31,.106,.025]));
+    const hs=new THREE.Mesh(new THREE.PlaneGeometry(.26,.374),sm({map:ctex(herbTex('pitcher','Sarracenia flava','Wet savanna, Santee')),roughness:.9}));hs.rotation.x=-PI/2;hs.rotation.z=PI/2+.3;hs.position.set(-3.82,y+.004,.1);hs.receiveShadow=true;scene.add(hs);
+    jar(K,-4.3,y,.62,.04,.12,'frog');jar(K,-4.2,y,.72,.03,.09,'seeds','#5a4a2a');books(K,-4.22,y,-1.5,3,1.4);
+    hit('desk',-4.0,y+.1,-.45,.8,.3,.8);marker('desk',-3.7,y+.22,-.2);hit('scope',-4.05,y+.2,-1.05,.3,.45,.3);marker('scope',-3.9,y+.44,-1.05);hit('press',-4.0,y+.08,.25,.6,.2,.6);marker('press',-3.85,y+.24,.4);
+    // framed pressed plants on the west wall
+    [['branch','Gelsemium sempervirens','Pine barrens',-2.25,2.1],['palm','Sabal Palmetto','Sea islands',-1.65,1.55],['fern','Osmunda regalis','River swamp',.95,2.15],['pitcher','Sarracenia flava','Savanna',1.5,1.5]].forEach(h=>{
+      const o=new THREE.Group();tbox(.5,.68,.03,M.dark,0,0,.015,o,false);const p=new THREE.Mesh(new THREE.PlaneGeometry(.42,.6),sm({map:ctex(herbTex(h[0],h[1],h[2])),roughness:.9}));p.position.z=.032;o.add(p);onWall(o,'W',h[3],h[4]);});
+  })();
+
+  /* ----- field kit, south-west corner ----- */
+  (function(){
+    const x=-HW+.06;K.matte.add(g.box,'#3a2416',x,1.78,2.6,0,[.04,.09,1.4]);[2.15,2.6,3.05].forEach(z=>K.brass.add(g.cyl,'#9a7a3a',x+.05,1.78,z,0,[.02,.1,.02],0,PI/2));
+    K.matte.add(g.box,'#5a3a20',x+.1,1.35,2.15,0,[.12,.3,.36]).add(g.box,'#4a2e18',x+.165,1.42,2.15,0,[.02,.2,.37]).add(g.box,'#3a2414',x+.06,1.6,2.15,0,[.015,.36,.03]);
+    K.satin.add(g.cyl,'#3d5a3a',x+.12,1.3,2.6,0,[.15,.42,.15],PI/2).add(g.box,'#2d4a2c',x+.2,1.3,2.6,0,[.01,.1,.2]);K.matte.add(g.box,'#3a2414',x+.06,1.55,2.6,0,[.012,.44,.025]);
+    K.matte.add(g.cyl,'#9a8452',x+.1,1.7,3.05,0,[.36,.012,.36],0,PI/2-.2).add(g.cyl,'#8f7a4a',x+.15,1.7,3.05,0,[.18,.1,.18],0,PI/2-.2);
+    K.matte.push(x+.25,0,3.5,0,1,-.12,.1);K.matte.add(g.cyl,'#6a4a2a',0,.85,0,0,[.025,1.7,.025]);K.brass.push(x+.25,0,3.5,0,1,-.12,.1);K.brass.add(g.tor,'#8a7a5a',0,1.84,0,PI/2,.3,0,0);K.brass.pop();K.matte.pop();
+    const net=new THREE.Mesh(new THREE.ConeGeometry(.13,.42,14,3,true),new THREE.MeshStandardMaterial({color:L('#8f8a78'),transparent:true,opacity:.5,side:THREE.DoubleSide,roughness:1,depthWrite:false}));net.position.set(x+.44,1.6,3.27);net.rotation.set(PI,0,0);scene.add(net);
+    K.matte.add(g.cyl,'#4a3320',x+.3,.55,2.05,0,[.022,1.1,.022],0,.08);
+    hit('kit',x+.2,1.4,2.7,.5,1.3,1.6);marker('kit',x+.3,1.95,2.4);
+  })();
+
+  /* ----- specimen chest with nine working drawers, east wall ----- */
+  (function(){
+    const o=new THREE.Group();chest=o;tbox(2.1,.8,.6,M.rose,0,.52,0,o);tbox(2.2,.045,.68,M.rose,0,.945,.02,o);[[-1,-.25],[1,-.25],[-1,.25],[1,.25]].forEach(p=>tbox(.07,.12,.07,M.dark,p[0]*.98,.06,p[1],o));
+    const lab=DRAW.map(d=>d[0]);
+    for(let i=0;i<9;i++){const c=i%3,r=Math.floor(i/3),x=(c-1)*.68,y=.79-r*.255;tbox(.62,.21,.01,M.black,x,y,.301,o,false);
+      const d=new THREE.Group();d.position.set(x,y,.3);d.userData={i,open:0,t:0};o.add(d);
+      const f=tbox(.65,.235,.03,M.rose,0,0,.02,d);f.userData.drawer=i;hits.push(f);
+      const tr=tbox(.6,.012,.54,M.worn,0,-.1,-.27,d,false);tr.userData.drawer=i;hits.push(tr);[-.3,.3].forEach(s=>tbox(.012,.11,.54,M.worn,s,-.055,-.27,d,false));tbox(.6,.11,.012,M.worn,0,-.055,-.54,d,false);
+      const pl=new THREE.Mesh(new THREE.PlaneGeometry(.58,.52),M.paper);pl.rotation.x=-PI/2;pl.position.set(0,-.093,-.27);pl.receiveShadow=true;d.add(pl);
+      const lb=new THREE.Mesh(new THREE.PlaneGeometry(.16,.05),new THREE.MeshStandardMaterial({map:labelTex(lab[i].toUpperCase(),200,62,'400 '+(lab[i].length>10?20:24)+'px '+FELL),roughness:.9}));lb.position.set(0,.045,.039);d.add(lb);
+      const k=kit();k.brass.add(g.box,'#a8863a',0,.045,.0355,0,[.18,.066,.004]);[-.2,.2].forEach(s=>k.brass.add(g.sph,'#b8964a',s,-.03,.05,0,.035));k.brass.build(d,false);
+      const cg=new THREE.Group();cg.position.set(0,-.092,-.27);cg.visible=false;d.add(cg);d.userData.cg=cg;drawers[i]=d;fillDrawer(i,cg);}
+    o.position.set(HW-.32,0,-.9);o.rotation.y=-PI/2;scene.add(o);
+    // on top
+    const tx=HW-.3,ty=.97;K.matte.add(g.cyl,'#1c1410',tx,ty+.015,-1.6,0,[.3,.03,.3]);perch(K,tx,ty+.03,-1.6,.14);bird(K.matte,tx,ty+.175,-1.6,-1.2,1.15,BIRDS.parakeet);
+    const dome=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.3,24,1,true),M.glass);dome.position.set(tx,ty+.18,-1.6);dome.renderOrder=4;scene.add(dome);const cap=new THREE.Mesh(new THREE.SphereGeometry(.13,24,10,0,PI*2,0,PI/2),M.glass);cap.position.set(tx,ty+.33,-1.6);cap.renderOrder=4;scene.add(cap);
+    const lamp=model('vintage_oil_lamp',tx+.02,ty,-.18,0,.62);lamp.traverse(m=>{if(m.isMesh&&/flame/.test(m.material.name)){m.material=new THREE.MeshBasicMaterial({color:0xffb050,toneMapped:false});}});
+    lampLight=new THREE.PointLight(0xffa858,1.5,7,2);lampLight.position.set(tx-.05,ty+.42,-.18);scene.add(lampLight);flick.push([lampLight,1.5]);
+    books(K,tx,ty,-.75,3,1.2);K.satin.add(g.whelk,'#d9c8a8',tx-.02,ty+.2,-.75,1,.07,PI/2);
+    hit('parakeet',tx,ty+.22,-1.6,.34,.46,.34);marker('parakeet',tx-.2,ty+.48,-1.6);hit('chest',tx,ty+.06,-.9,.6,.12,1.0);marker('chest',HW-.72,ty+.1,-1.1);
+  })();
+
+  /* ----- south wall: console, spirit jars, mermaid; gothic cabinet in the corner ----- */
+  (function(){
+    model('ClassicConsole_01',2.0,0,HD-.37,PI,1);const y=.95,z=HD-.36;model('GothicCabinet_01',HW-.42,.36,2.55,-PI/2,.8);
+    const what=['snake','fish','frog','snake','snake','fish'];[1.42,1.62,1.82,2.02,2.2].forEach((x,i)=>jar(K,x,y,z+rr(-.05,.08),rr(.05,.075),rr(.16,.3),what[i],pick(['#b98a3a','#a87a30','#c9a04a'])));
+    [1.52,2.0].forEach((sy,si)=>{tbox(1.5,.03,.22,M.dark,2.0,sy,HD-.12);[-.6,.6].forEach(d=>K.brass.add(g.box,'#6a5a3a',2.0+d,sy-.08,HD-.06,0,[.02,.14,.1]));
+      for(let i=0;i<6;i++)jar(K,1.4+i*.24+rr(-.02,.02),sy+.015,HD-.12,rr(.045,.07),rr(.14,.26),pick(what),pick(['#b98a3a','#a87a30','#c9a04a','#9a7a3a']));});
+    model('bronze_whale_statue',1.5,y,z-.12,2.4,.2);
+    // the mermaid
+    const B=K.matte,c='#4a3524',mx=2.62,my=y+.03,mz=z-.02;K.matte.add(g.box,'#1c1410',mx,y+.015,mz,0,[.5,.03,.2]);
+    for(let i=0;i<12;i++){const t=i/11;B.add(g.sph,i>4?'#5a4630':c,mx-.04+t*.22,my+.05+Math.sin(t*3)*.03,mz,0,[.05,.07*(1-t*.75)+.012,.05*(1-t*.6)+.01]);}
+    B.add(g.fan,'#5a4630',mx+.2,my+.06,mz,-PI/2,.1,0,PI/2).add(g.sph,c,mx-.08,my+.1,mz,0,[.07,.085,.06]).add(g.sph,c,mx-.14,my+.16,mz,0,[.06,.065,.055]).add(g.box,'#3a2a1c',mx-.17,my+.14,mz,0,[.04,.02,.035],0,.3);
+    [-1,1].forEach(s=>{B.add(g.cyl,c,mx-.1,my+.12,mz+s*.045,0,[.012,.1,.012],s*.6,.9);B.add(g.sph,'#0a0806',mx-.165,my+.172,mz+s*.02,0,.012);});
+    const cs=new THREE.Mesh(new THREE.BoxGeometry(.48,.26,.18),M.glass);cs.position.set(mx,y+.16,mz);cs.renderOrder=4;scene.add(cs);
+    hit('jars',2.0,1.7,HD-.14,1.5,.9,.3);marker('jars',1.28,1.42,HD-.25);hit('mermaid',mx,y+.16,mz,.5,.3,.22);marker('mermaid',mx+.2,y+.36,mz-.08);
+  })();
+
+  /* ----- hanging from the beams ----- */
+  (function(){
+    const B=K.matte,c='#3d3a26',c2='#565238';B.push(0,2.78,.45,.18,1,0,0);
+    for(let i=0;i<34;i++){const t=i/33,x=-1.15+t*2.3,w=t<.42?.2+Math.sin(t/.42*PI)*.07:.2*(1-(t-.42)/.58)+.02;B.add(g.sph,c,x,Math.sin(t*5)*.015,t>.5?Math.sin((t-.5)*4)*.14:0,0,[.32,w*.62,w]);B.add(g.sph,'#8a8462',x,-w*.12,t>.5?Math.sin((t-.5)*4)*.14:0,0,[.3,w*.45,w*.8]);
+      if(i>3&&i<31&&i%2)[-1,1].forEach(s=>B.add(g.cone,c,x,w*.3,s*w*.2+(t>.5?Math.sin((t-.5)*4)*.14:0),0,[.035,.04,.035]));}
+    B.add(g.sph,c2,-1.38,-.01,0,0,[.42,.07,.15]).add(g.sph,c,-1.32,.03,0,0,[.3,.06,.13]);[-1,1].forEach(s=>{B.add(g.sph,c,-1.16,.055,s*.05,0,[.05,.04,.04]);B.add(g.sph,'#d9c8a0',-1.45,-.03,s*.05,0,[.2,.012,.012]);
+      [-.62,.05].forEach(x=>{B.add(g.sph,c,x,-.05,s*.17,0,[.09,.08,.2]).add(g.sph,c2,x+.03,-.1,s*.26,0,[.1,.03,.08]);});});
+    [-.7,.5].forEach(x=>B.add(g.cyl,'#8a7a5a',x,.32,0,0,[.008,.6,.008]));B.pop();
+    // pufferfish
+    B.push(-1.9,2.75,-1.9,.5);B.add(g.sph,'#c9b88a',0,0,0,0,[.24,.22,.26]).add(g.sph,'#e2d8ba',0,-.03,0,0,[.22,.19,.24]);for(let i=0;i<70;i++){const u=R()*2-1,a=rr(0,6.28),s=Math.sqrt(1-u*u),v=new THREE.Vector3(s*Math.cos(a),u,s*Math.sin(a)),e=new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v),'YXZ');
+      B.add(g.cone,'#d9cca8',v.x*.125,v.y*.115,v.z*.135,e.y,[.012,.05,.012],e.x,e.z);}
+    B.add(g.fan,'#b8a678',0,0,-.17,PI,.12,PI/2);[-1,1].forEach(s=>K.gloss.add(g.sph,'#0a0806',-1.9+s*.07,2.78,-1.9+.1,0,.03));B.add(g.cyl,'#8a7a5a',0,.36,0,0,[.005,.5,.005]);B.pop();
+    hit('gator',0,2.75,.45,2.8,.3,.5);marker('gator',.35,2.52,.75);
+  })();
+
+  /* ----- pictures ----- */
+  (function(){
+    const fr=MD.fancy_picture_frame_01;let fm,cb=new THREE.Box3();fr.traverse(m=>{if(m.isMesh){if(/canvas/.test(m.name||m.parent.name)){m.geometry.computeBoundingBox();cb.copy(m.geometry.boundingBox);}else fm=m;}});
+    const cw=cb.max.x-cb.min.x,ch=cb.max.y-cb.min.y;
+    ART.forEach((a,i)=>{if(!a.wall)return;const w=a.size,h=a.size*a.h/a.w,o=new THREE.Group(),pic=new THREE.Mesh(new THREE.PlaneGeometry(w,h),sm({map:a.tex,roughness:a.gilt?.5:.85,envMapIntensity:a.gilt?.5:.2}));
+      if(a.gilt&&fm){const f=new THREE.Mesh(fm.geometry,fm.material),port=h>w;f.scale.set((port?h:w)/cw,(port?w:h)/ch,Math.max(w,h)/cw*.8);if(port)f.rotation.z=PI/2;f.castShadow=true;o.add(f);pic.position.z=.012*f.scale.z;}
+      else{const t=.035;[[0,h/2+t/2,w+2*t,t],[0,-h/2-t/2,w+2*t,t],[-w/2-t/2,0,t,h],[w/2+t/2,0,t,h]].forEach(b=>tbox(b[2],b[3],.03,i%3?M.dark:M.black,b[0],b[1],.015,o,false));pic.position.z=.012;}
+      o.add(pic);pic.userData.art=i;hits.push(pic);onWall(o,a.wall,a.u,a.y);});
+    const rp=ART.find(a=>a.key==='remps');if(rp){const e=EX.find(e=>e.id==='remps');e.title=rp.title;e.date=rp.by+', '+rp.date;e.body=rp.note;e.real='Public domain, via Wikimedia Commons.';marker('remps',rp.u+rp.size/2+.08,rp.y-rp.size*rp.h/rp.w/2,-HD+.12);}
+    const mp=ART.find(a=>a.key==='map');if(mp){EX.find(e=>e.id==='map').real=mp.title+', '+mp.by+', '+mp.date+'. Public domain, via Wikimedia Commons.';marker('map',mp.u-mp.size/2-.08,mp.y-mp.size*mp.h/mp.w/2,HD-.12);}
+    marker('wall',HW-.12,1.5,.45);
+  })();
+
+  K.build(scene,true);
+  scene.traverse(m=>{if(m.isMesh&&m.material&&m.material.isMeshStandardMaterial&&m.material.envMapIntensity===1&&!m.material.metalness)m.material.envMapIntensity=ENV;});
+  size();requestAnimationFrame(tick);setTimeout(()=>$('load').classList.add('off'),200);
+}
+let dust,globe,chest;const drawers=[];
+
+/* ---------- what is in each drawer ---------- */
+function fillDrawer(i,cg){const k=kit(),bm=build.bm;const grid=(nx,nz,fn)=>{for(let a=0;a<nx;a++)for(let b=0;b<nz;b++)fn(-.25+(a+.5)*.5/nx,-.22+(b+.5)*.46/nz,a,b);};
+  const div=(nx,nz)=>{for(let a=1;a<nx;a++)k.matte.add(g.box,'#8a7350',-.25+a*.5/nx-.04*0,.012,0,0,[.004,.024,.5]);for(let b=1;b<nz;b++)k.matte.add(g.box,'#8a7350',0,.012,-.23+b*.46/nz,0,[.56,.024,.004]);};
+  if(i===0){div(6,4);grid(6,4,(x,z,a,b)=>{const s=[.02,.026,.034,.05,.03,.022][(a+b*2)%6],c=['#8fc3cc','#e9e2cf','#b9c7a0','#d9cdb0','#c9d6dc','#e6d8c0'][(a*3+b)%6];k.matte.add(g.sph,'#f2eee2',x,.008,z,0,[.07,.016,.07]);
+      const n=s<.03?3:1;for(let q=0;q<n;q++)k.satin.add(g.sph,c,x+(n>1?Math.cos(q*2.1)*.018:0),.014+s/2,z+(n>1?Math.sin(q*2.1)*.018:0),rr(0,3),[s,s,s*1.32]);});}
+  if(i===1){const o=['tiger','zebra','monarch','luna','purple','sulphur','monarch','tiger','luna','purple','zebra','sulphur'];grid(4,3,(x,z,a,b)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.118,.092),bm[o[a+b*4]]);m.rotation.x=-PI/2;m.position.set(x,.03,z-.01);cg.add(m);
+      k.brass.add(g.cyl,'#2a2a2a',x,.03,z-.012,0,[.002,.05,.002]);k.matte.add(g.box,'#f2ecd8',x,.004,z+.055,0,[.06,.002,.016]);});}
+  if(i===2){grid(6,5,(x,z,a,b)=>{const s=rr(.014,.03),c=pick(['#1f6a3a','#16130f','#2a3a7a','#7a4a1a','#8a1f1a','#3a7a6a','#16130f','#b8862a']);k.gloss.add(g.sph,c,x,.02,z,0,[s,s*.7,s*1.5]).add(g.sph,'#16130f',x,.018,z-s*.85,0,[s*.7,s*.5,s*.6]);k.brass.add(g.cyl,'#2a2a2a',x,.03,z,0,[.0016,.04,.0016]);});
+    k.gloss.add(g.sph,'#9a9a4a',.19,.03,.16,0,[.045,.036,.07]).add(g.sph,'#16130f',.19,.028,.11,0,[.035,.03,.035]).add(g.cone,'#16130f',.19,.045,.075,0,[.012,.07,.012],-PI/2+.3);}
+  if(i===3){for(let n=0;n<8;n++)k.gloss.add(g.sph,pick(['#c9b08a','#b89a72','#d9c4a0']),-.2+n*.055,.022,-.17,rr(-.2,.2),[.024,.024,.062]);
+    for(let n=0;n<4;n++)k.satin.add(g.whelk,pick(['#d9c8a8','#c9b494','#e2d6bc']),-.19+n*.12,.03,-.05,rr(0,6),rr(.045,.06),PI/2);for(let n=0;n<5;n++)k.satin.add(g.fan,pick(['#d9a08a','#e6d0b0','#b86a4a','#c9b8d0','#e9e2cf']),-.2+n*.1,.006,.07,rr(-.5,.5),.08);
+    for(let n=0;n<3;n++)k.satin.add(g.snail,'#d8cdb8',-.17+n*.1,.03,.18,rr(0,6),.04);for(let n=0;n<3;n++)k.matte.add(g.cyl,'#e2d8c2',.13+(n%2)*.08,.008+n*.002,.17-n*.03,0,[.065,.01,.065]);
+    const s=MD.lambis_shell.clone(true);s.scale.setScalar(1.25);s.position.set(.17,.004,-.03);s.rotation.y=.8;cg.add(s);}
+  if(i===4){div(4,3);grid(4,3,(x,z,a,b)=>{const t=(a+b*4)%6;if(t===0)crystals(k,x,.004,z,'#6a3fa8',6,.55);if(t===1)crystals(k,x,.004,z,'#e9e6de',6,.6);if(t===2)for(let n=0;n<5;n++)k.brass.add(g.box,'#b8a04a',x+rr(-.025,.025),.02+rr(0,.02),z+rr(-.025,.025),rr(0,3),rr(.018,.035),rr(0,1));
+      if(t===3)for(let n=0;n<4;n++)k.gloss.add(g.dod,'#7a1a1c',x+rr(-.03,.03),.02,z+rr(-.03,.03),rr(0,3),rr(.02,.035));if(t===4)k.brass.add(g.ico,'#d9a82a',x,.02,z,rr(0,3),[.045,.025,.035]);if(t===5)k.matte.add(g.ico,pick(['#5a6a7a','#8a8a86','#3a3a3c']),x,.026,z,rr(0,3),[.07,.045,.06]);
+      k.matte.add(g.box,'#f2ecd8',x,.003,z+.062,0,[.07,.002,.016]);});}
+  if(i===5){[[-.16,-.12,.15],[.02,-.13,.12],[.18,-.12,.1]].forEach(p=>k.gloss.add(g.tooth,pick(['#232326','#3a342c','#2c2a30']),p[0],.02,p[1],0,[p[2],p[2],.1],-PI/2));
+    for(let n=0;n<14;n++)k.gloss.add(g.tooth,pick(['#232326','#4a4034','#5a5248','#2c2a30']),-.22+(n%7)*.073,.012,.03+Math.floor(n/7)*.07,rr(-.3,.3),[.04,.045,.05],-PI/2);
+    for(let n=0;n<5;n++)k.matte.add(g.cyl,'#5a5046',-.2+n*.07,.014,.19,0,[.045,.022,.045]);k.matte.add(g.amm,'#6e6452',.2,.02,.17,0,.07,PI/2);}
+  if(i===6){const F=[['#3f6cb0','#16181d','#e9e6dc'],['#b3221c'],['#d9b02a','#16130f'],['#8a6a44','#2a1c12'],['#b89a70','#6a4a2a'],['#7fae3a'],['#f2efe6'],['#4f9a3a',null,'#e6c62e']];
+    F.forEach((f,n)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.045,.19),featherTex(f[0],f[1],f[2]));m.rotation.x=-PI/2;m.rotation.z=rr(-.25,.25);m.position.set(-.22+n*.063,.006+n*.0006,rr(-.06,.06));cg.add(m);});}
+  if(i===7){['cardinal','bluebird','bunting','finch','parakeet','ivory'].forEach((n,q)=>{const c=BIRDS[n],x=-.21+q*.084;k.matte.add(g.sph,c.body,x,.03,0,0,[.05,.045,.16]).add(g.sph,c.head||c.body,x,.03,-.09,0,.045).add(g.cone,c.beak,x,.03,-.125,0,[.012,.03,.012],-PI/2)
+      .add(g.box,c.tail||c.wing,x,.016,.11,0,[.025,.006,.09]).add(g.sph,c.wing,x-.02,.034,.01,0,[.018,.03,.12]).add(g.sph,c.wing,x+.02,.034,.01,0,[.018,.03,.12]).add(g.sph,'#f2efe6',x,.04,-.1,0,[.012,.008,.012]).add(g.box,'#f2ecd8',x+.015,.004,.18,.3,[.03,.002,.014]);});}
+  if(i===8){for(let n=0;n<5;n++)k.matte.add(g.box,'#e2d6b6',-.07+rr(-.006,.006),.004+n*.004,0,rr(-.03,.03),[.3,.003,.43]);const m=new THREE.Mesh(new THREE.PlaneGeometry(.3,.43),new THREE.MeshStandardMaterial({map:ctex(herbTex('pitcher','Sarracenia flava','Bog near Georgetown')),roughness:.9}));
+    m.rotation.x=-PI/2;m.position.set(-.07,.026,0);cg.add(m);[['#c9b88a',-.12],['#bfae82',0],['#d2c294',.12]].forEach(p=>k.matte.add(g.box,p[0],.19,.008,p[1],rr(-.1,.1),[.08,.008,.1]));
+    for(let n=0;n<6;n++)k.satin.add(g.sph,'#4a3520',.19+rr(-.03,.03),.024,.19+rr(-.02,.02),0,[.016,.016,.024]);}
+  k.build(cg,false);}
+
+/* ---------- walking ---------- */
+const P={x:0,z:2.75,yaw:0,pitch:-.03};let glide=null;
+const circ=[[-3.2,-.5,.5],[HW-.42,2.55,.95],[-HW+.3,3.4,.45]],rect=[[-1.25,-.15,1.25,1.6],[-HW,-1.5,-3.45,.7],[-1.7,-HD,1.7,-3.05],[HW-.75,-2.1,HW,.3],[1.1,HD-.75,2.95,HD]];
+function clampPos(o){const m=.38;o.x=Math.max(-HW+m,Math.min(HW-m,o.x));o.z=Math.max(-HD+m,Math.min(HD-m,o.z));
+  rect.forEach(r=>{const x0=r[0]-m*.6,z0=r[1]-m*.6,x1=r[2]+m*.6,z1=r[3]+m*.6;if(o.x>x0&&o.x<x1&&o.z>z0&&o.z<z1){const dl=o.x-x0,dr=x1-o.x,dt=o.z-z0,db=z1-o.z,mn=Math.min(dl,dr,dt,db);if(mn===dl)o.x=x0;else if(mn===dr)o.x=x1;else if(mn===dt)o.z=z0;else o.z=z1;}});
+  circ.forEach(c=>{const dx=o.x-c[0],dz=o.z-c[1],d=Math.hypot(dx,dz);if(d<c[2]&&d>1e-4){o.x=c[0]+dx/d*c[2];o.z=c[1]+dz/d*c[2];}});}
+const keys={};let joy={x:0,y:0};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0;});
+const el=renderer.domElement,ptr={},hint=$('hint');function wake(){hint.classList.add('off');}
+el.addEventListener('pointerdown',e=>{ptr[e.pointerId]={x:e.clientX,y:e.clientY,t:performance.now(),moved:0};try{el.setPointerCapture(e.pointerId);}catch(_){}});
+el.addEventListener('pointermove',e=>{const p=ptr[e.pointerId];if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.moved+=Math.abs(dx)+Math.abs(dy);
+  if(p.moved>8){glide=null;wake();P.yaw+=dx*.0048;P.pitch=Math.max(-1.35,Math.min(1.2,P.pitch+dy*.0048));}});
+el.addEventListener('pointerup',e=>{const p=ptr[e.pointerId];delete ptr[e.pointerId];if(p&&p.moved<=8&&performance.now()-p.t<600)tap(e.clientX,e.clientY);});
+el.addEventListener('pointercancel',e=>{delete ptr[e.pointerId];});
+const ray=new THREE.Raycaster(),v2=new THREE.Vector2();
+function tap(x,y){wake();const r=el.getBoundingClientRect();v2.set((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1);ray.setFromCamera(v2,camera);
+  const h=ray.intersectObjects(hits,false)[0];if(!h)return;const u=h.object.userData;
+  if(u.drawer!=null){toggleDrawer(u.drawer);return;}if(u.art!=null){showArt(u.art);return;}if(u.ex){go(EX.findIndex(e=>e.id===u.ex));return;}
+  if(u.floor){const t={x:h.point.x,z:h.point.z};clampPos(t);closeCard();glide={x:t.x,z:t.z,yaw:P.yaw,pitch:P.pitch};}}
+const stick=$('stick'),nub=stick.firstElementChild;let sid=null;
+function sm_(e){const r=stick.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const d=Math.hypot(dx,dy),m=r.width/2-14;if(d>m){dx*=m/d;dy*=m/d;}
+  nub.style.transform='translate('+dx+'px,'+dy+'px)';joy.x=dx/m;joy.y=-dy/m;glide=null;wake();}
+stick.addEventListener('pointerdown',e=>{sid=e.pointerId;try{stick.setPointerCapture(sid);}catch(_){}sm_(e);e.preventDefault();});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===sid)sm_(e);});
+function se(e){if(e.pointerId!==sid)return;sid=null;joy.x=joy.y=0;nub.style.transform='';}
+stick.addEventListener('pointerup',se);stick.addEventListener('pointercancel',se);
+
+/* ---------- cards, tour, drawers ---------- */
+const card=$('card');let cur=-1;const ROM=n=>['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI','XXII'][n];
+function closeCard(){card.classList.remove('on');document.body.classList.remove('reading');}
+function show(no,title,body,real,wname,wno){$('cno').textContent=no;$('ctitle').textContent=title;$('cbody').textContent=body;$('creal').textContent=real;$('creal').style.display=real?'':'none';card.scrollTop=0;card.classList.add('on');document.body.classList.add('reading');
+  $('wname').textContent=wname||title;if(wno)$('wno').textContent=wno;wake();}
+function lookFrom(vx,vz,lx,ly,lz,far){const dx=lx-vx,dz=lz-vz,port=innerHeight>innerWidth,f=port?(far||1.25):1,vp={x:lx-dx*f,z:lz-dz*f};clampPos(vp);const ex=lx-vp.x,ez=lz-vp.z;
+  glide={x:vp.x,z:vp.z,yaw:Math.atan2(-ex,-ez),pitch:Math.atan2(ly-1.6,Math.hypot(ex,ez))-(port?.2:.07)};if(reduce){Object.assign(P,glide);glide=null;}}
+function shut(){drawers.forEach(d=>{d.userData.open=0;});}
+function go(i){if(i<0)return;shut();cur=i;const e=EX[i];show('Station '+ROM(i)+' of XXII · '+e.date,e.title,e.body,e.real,e.title,(i+1)+' of '+EX.length);lookFrom(e.view[0],e.view[1],e.look[0],e.look[1],e.look[2]);}
+function showArt(i){const a=ART[i];shut();show('Picture · '+a.by+', '+a.date,a.title,a.note,'Public domain, via Wikimedia Commons.',a.title,'picture');
+  const n={N:[0,1],S:[0,-1],W:[1,0],E:[-1,0]}[a.wall],px=a.wall==='N'||a.wall==='S'?a.u:(a.wall==='W'?-HW:HW),pz=a.wall==='N'?-HD:a.wall==='S'?HD:a.u,d=Math.max(1.5,a.size*1.5);lookFrom(px+n[0]*d,pz+n[1]*d,px,a.y,pz,1.15);}
+function toggleDrawer(i){const d=drawers[i],was=d.userData.open;shut();if(was){closeCard();return;}d.userData.open=1;d.userData.cg.visible=true;const D0=DRAW[i];
+  show('Drawer '+(i+1)+' of 9 · '+D0[0],D0[1],D0[2],D0[3],'Drawer: '+D0[1],'tap the drawer to shut it');
+  const wz=-.9+((i%3)-1)*.68,wy=.79-Math.floor(i/3)*.255;lookFrom(HW-1.75,wz,HW-.85,wy-.05,wz,1.0);}
+$('x').onclick=closeCard;window.__d=toggleDrawer;$('next').onclick=()=>go((cur+1)%EX.length);$('prev').onclick=()=>go(cur<=0?EX.length-1:cur-1);
+
+/* ---------- loop ---------- */
+function size(){const w=stage.clientWidth||innerWidth,h=stage.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?80:64;camera.updateProjectionMatrix();}
+addEventListener('resize',size);
+let last=performance.now(),T=0;
+function tick(now){requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
+  const ix=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+joy.x,iz=(keys['w']||keys['arrowup']?1:0)-(keys['s']||keys['arrowdown']?1:0)+joy.y;
+  if(ix||iz){glide=null;wake();const sp=2.2*dt,s=Math.sin(P.yaw),c=Math.cos(P.yaw);P.x+=(-s*iz+c*ix)*sp;P.z+=(-c*iz-s*ix)*sp;clampPos(P);}
+  if(glide){const k=1-Math.exp(-dt*3.2);P.x+=(glide.x-P.x)*k;P.z+=(glide.z-P.z)*k;let dy=glide.yaw-P.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));P.yaw+=dy*k;P.pitch+=(glide.pitch-P.pitch)*k;
+    if(Math.hypot(glide.x-P.x,glide.z-P.z)<.015&&Math.abs(dy)<.008&&Math.abs(glide.pitch-P.pitch)<.008)glide=null;}
+  camera.position.set(P.x,1.6+((ix||iz)&&!reduce?Math.sin(T*9)*.014:0),P.z);camera.rotation.set(P.pitch,P.yaw,0);
+  drawers.forEach(d=>{const u=d.userData,to=u.open?.47:0;if(Math.abs(u.t-to)>.0005){u.t+=(to-u.t)*(reduce?1:1-Math.exp(-dt*7));d.position.z=.3+u.t;}else if(!u.open&&u.cg.visible){u.cg.visible=false;}});
+  if(!reduce){flick.forEach((f,i)=>{const n=1+Math.sin(T*11+i*3)*.05+Math.sin(T*23.7+i)*.04;f[0].intensity=f[1]*n;if(f[2])f[2].scale.y=.045*n;});
+    if(dust){dust.rotation.y=Math.sin(T*.05)*.02;dust.position.y=Math.sin(T*.12)*.06;}if(globe)globe.rotation.y+=dt*.05;
+    markers.forEach(m=>{m.position.y=m.userData.by+Math.sin(T*1.6+m.userData.ph)*.012;});}
+  renderer.render(scene,camera);}
+})();
+</script>
+</body>
+</html>
