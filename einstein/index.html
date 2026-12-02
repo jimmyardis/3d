@@ -528,21 +528,32 @@ const API='https://museum-api-production-8ce6.up.railway.app/persona/albert-eins
 try{voice=localStorage.getItem('ae-voice')==='1';}catch(_){}
 aud.onplaying=()=>{speaking=aud.src!==SIL;};aud.onended=aud.onpause=()=>{speaking=false;};
 function setVoice(v){voice=v;$('cv').setAttribute('aria-pressed',v);$('cv').textContent=v?'Voice on':'Voice off';try{localStorage.setItem('ae-voice',v?'1':'0');}catch(_){}if(!v){aud.pause();}else{aud.src=SIL;aud.play().catch(()=>{});}}
+const SC={compass:'a pocket compass like the one your father showed you, under glass on a plinth',violin:'your violin, Lina, turning slowly on a plinth',books:'a bookshelf of what the Olympia Academy read (Hume, Mach, Spinoza, Poincare)',
+  desk:'your patent office desk from Bern with the 1905 papers on it',brown:'a moving picture of Brownian motion',photo:'a moving picture of the photoelectric effect',train:'a moving picture of a light clock riding a train',
+  clocks:'five wall clocks running at different rates for different speeds',board:'a blackboard with your field equations',sheet:'in the middle of the room, a model of curved spacetime with a small body orbiting a gold mass',
+  eclipse:'a moving picture of the 1919 eclipse',nobel:'your Nobel medal',boat:'a model of your sailboat Tummler',letter:'the 1939 letter to Roosevelt, framed',pipe:'your pipe, lying on the desk',
+  waves:'a moving picture of gravitational waves from two black holes',slot:'a gilt frame on the wall from which you speak',door:'a painted door to a next room, for George Washington'};
+function lookingAt(){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let best=null,bs=.8;EX.forEach(e=>{const dx=e.look[0]-P.x,dz=e.look[2]-P.z,d=Math.hypot(dx,dz);if(d<.05||d>6.5)return;const c=(dx*fx+dz*fz)/d-d*.025;if(c>bs){bs=c;best=e;}});return best;}
+function sceneNote(first,at){const a=at||lookingAt(),now=a?' The visitor is looking at: '+SC[a.id]+'.':'';
+  if(first)return '(Scene note, not spoken by the visitor: you and the visitor are standing together in a room that holds objects from your life, and you can see them. In the room: '+EX.map(e=>SC[e.id]).join('; ')+'.'+now+' Answer as someone standing there with them. If they ask about something that is not in the room, say so.)\n\nVisitor: ';
+  return a?'(Scene note: the visitor is now looking at: '+SC[a.id]+'.)\n\nVisitor: ':'';}
+let noAudioTold=false;
 function bubble(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;}
-function openChat(q){card.classList.remove('on');chat.classList.add('on');document.body.classList.add('reading');wake();for(const k in keys)keys[k]=0;
-  if(!msgs.children.length)bubble('e','Ask about his life, his physics, or anything in this room.');if(q)send(q);}
+function openChat(q,at){card.classList.remove('on');chat.classList.add('on');document.body.classList.add('reading');wake();for(const k in keys)keys[k]=0;
+  if(!msgs.children.length)bubble('e','Ask about his life, his physics, or anything in this room.');if(q)send(q,at);}
 function closeChat(){chat.classList.remove('on');document.body.classList.remove('reading');$('cin').blur();}
-async function send(text){text=(text||'').trim();if(!text||busy)return;busy=true;$('csend').disabled=true;bubble('u',text);aud.pause();if(voice){aud.src=SIL;aud.play().catch(()=>{});}
+async function send(text,at){text=(text||'').trim();if(!text||busy)return;busy=true;$('csend').disabled=true;bubble('u',text);aud.pause();if(voice){aud.src=SIL;aud.play().catch(()=>{});}
   const t=bubble('a','');t.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
   try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
-    const r=await fetch(API+(voice?'/voice':''),{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({message:text,conversation_id:convo,mode:'modern',length:'conversational',reading_level:'general'})});
-    clearTimeout(to);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();convo=d.conversation_id||convo;t.textContent=d.response||'';if(voice&&d.audio_base64){aud.src='data:audio/mpeg;base64,'+d.audio_base64;aud.play().catch(()=>{bubble('e','Your browser blocked the audio. Tap Voice off and on again, then ask once more.');});}
+    const r=await fetch(API+(voice?'/voice':''),{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({message:sceneNote(convo==null,at)+text,conversation_id:convo,mode:'modern',length:'conversational',reading_level:'general'})});
+    clearTimeout(to);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();convo=d.conversation_id||convo;t.textContent=d.response||'';if(voice&&!d.audio_base64&&!noAudioTold){noAudioTold=true;bubble('e','Voice is on, but the museum server sent no audio with this reply.');}
+    if(voice&&d.audio_base64){aud.src='data:audio/mpeg;base64,'+d.audio_base64;aud.play().catch(()=>{bubble('e','Your browser blocked the audio. Tap Voice off and on again, then ask once more.');});}
     const n=(d.sources||[]).length;if(n||d.confidence){const sm=document.createElement('small'),own=(d.sources||[]).filter(x=>x.knowledge_type==='own words').length;
       sm.textContent=(n?n+' source'+(n>1?'s':'')+(own?' ('+own+' from his own writings)':''):'No sources cited')+(d.confidence?' · grounding: '+d.confidence:'');t.appendChild(sm);}
   }catch(err){t.remove();bubble('e','No answer came back. Check your connection and try again.');}
   busy=false;$('csend').disabled=false;msgs.scrollTop=msgs.scrollHeight;}
 $('cv').onclick=()=>setVoice(!voice);$('cv').setAttribute('aria-pressed',voice);$('cv').textContent=voice?'Voice on':'Voice off';$('ask').onclick=()=>openChat();$('cx').onclick=closeChat;$('cform').addEventListener('submit',e=>{e.preventDefault();const i=$('cin'),v=i.value;i.value='';send(v);});
-$('askthis').onclick=()=>{const e=EX[cur];openChat(e&&e.ask);};
+$('askthis').onclick=()=>{const e=EX[cur];openChat(e&&e.ask,e);};
 function go(i){if(i<0)return;cur=i;const e=EX[i];
   $('cno').textContent='No. '+ROM[i]+' of XVIII · '+e.date;$('ctitle').textContent=e.title;$('cbody').textContent=e.body;
   $('creal').innerHTML='';const b=document.createElement('b');b.textContent='The real thing: ';$('creal').appendChild(b);$('creal').appendChild(document.createTextNode(e.real));
