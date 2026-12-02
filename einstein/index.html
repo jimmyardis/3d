@@ -20,7 +20,7 @@ html,body{height:100%;margin:0;background:var(--ink);color:var(--cream);font-fam
 #stage{position:fixed;inset:0;touch-action:none}
 #stage canvas{display:block;width:100%;height:100%}
 .hud{position:fixed;z-index:5;pointer-events:none}
-#name{top:12px;left:16px;right:16px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+#name{top:12px;left:16px;right:150px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
   text-shadow:0 1px 8px rgba(0,0,0,.7)}
 #name b{font-family:var(--display);font-style:italic;font-weight:700;font-size:26px;color:var(--gold);letter-spacing:.01em}
 #name span{font-size:11px;letter-spacing:.22em;text-transform:uppercase;opacity:.85}
@@ -52,6 +52,32 @@ button:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
 #stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(201,164,76,.85)}
 @media (pointer:coarse){#stick{display:block}}
 body.reading #stick{display:none}
+#ask{top:10px;right:12px;pointer-events:auto;height:42px;padding:0 16px;border-radius:21px;border:1px solid var(--gold);background:var(--emerald);color:var(--cream);font:600 14px var(--body);cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.5)}
+#askthis{display:none;margin:2px 8px 10px 0;height:42px;padding:0 18px;border-radius:21px;border:0;background:var(--oxblood);color:var(--cream);font:600 14px var(--body);cursor:pointer}
+#chat{left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto;height:min(58%,480px);display:flex;flex-direction:column;
+  background:rgba(239,230,208,.98);color:#1b1410;border-radius:14px;border:2px solid var(--gold);box-shadow:0 0 0 5px var(--emerald),0 12px 40px rgba(0,0,0,.6);pointer-events:auto;
+  transform:translateY(calc(100% + 120px));transition:transform .35s ease;-webkit-user-select:text;user-select:text}
+#chat.on{transform:none}
+#chead{flex:none;padding:10px 52px 8px 16px;border-bottom:1px solid rgba(74,20,32,.25)}
+#chead b{display:block;font:700 20px/1.1 var(--display);color:var(--emerald)}
+#chead span{font-size:12px;color:#4a3a2c}
+#chead a{color:var(--oxblood)}
+#cx{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:20px;border:0;background:var(--oxblood);color:var(--cream);font-size:20px;cursor:pointer}
+#msgs{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:9px 12px;border-radius:12px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.m.u{align-self:flex-end;background:var(--emerald);color:var(--cream);border-bottom-right-radius:3px}
+.m.a{align-self:flex-start;background:#fffaf0;border:1px solid rgba(74,20,32,.2);border-bottom-left-radius:3px}
+.m.e{align-self:center;font-size:13px;color:var(--oxblood);background:none;text-align:center}
+.m small{display:block;margin-top:6px;font-size:11.5px;color:#6a5a48;white-space:normal}
+.dots i{display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:var(--oxblood);animation:bl 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes bl{0%,80%,100%{opacity:.25}40%{opacity:1}}
+#cform{flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid rgba(74,20,32,.25)}
+#cin{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid #8a7a5a;background:#fffaf0;color:#1b1410;font:400 16px var(--body);padding:0 16px}
+#cin:focus-visible{outline:2px solid var(--coral);outline-offset:1px}
+#csend{flex:none;height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--oxblood);color:var(--cream);font:600 14px var(--body);cursor:pointer}
+#csend:disabled{opacity:.5}
+@media (prefers-reduced-motion:reduce){#chat{transition:none}.dots i{animation:none}}
 #fail{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;z-index:9}
 @media (prefers-reduced-motion:reduce){#card,#hint{transition:none}}
 </style>
@@ -59,15 +85,22 @@ body.reading #stick{display:none}
 <body>
 <div id="stage"></div>
 <div class="hud" id="name"><b>Einstein</b><span>Cabinet of a Mind · Room I</span></div>
-<div class="hud" id="hint">Drag to look around. Walk with the joystick or the W A S D keys, or tap the floor. Tap anything with a gold number, or use Next to be walked through all 18 pieces in order of his life.</div>
+<div class="hud" id="hint">Drag to look around. Walk with the joystick or the W A S D keys, or tap the floor. Tap anything with a gold number, or use Next to be walked through all 18 pieces. Ask Einstein, top right, opens a conversation with him.</div>
+<button class="hud" id="ask">Ask Einstein</button>
 <div class="hud" id="stick" aria-hidden="true"><i></i></div>
 <div class="hud" id="card" role="dialog" aria-live="polite">
   <button id="x" aria-label="Close card">×</button>
   <div class="no" id="cno"></div>
   <h2 id="ctitle"></h2>
-  <button id="play">Hear the violin</button>
+  <button id="play">Hear the violin</button><button id="askthis">Ask him about this</button>
   <p id="cbody"></p>
   <p class="real" id="creal"></p>
+</div>
+<div class="hud" id="chat" role="dialog" aria-label="Conversation with Einstein">
+  <button id="cx" aria-label="Close conversation">×</button>
+  <div id="chead"><b>Ask Einstein</b><span>An AI interpretation grounded in his writings, from <a href="https://www.museumofminds.com/albert-einstein/">Museum of Minds</a>. Not his actual words.</span></div>
+  <div id="msgs" aria-live="polite"></div>
+  <form id="cform"><input id="cin" type="text" autocomplete="off" placeholder="Ask Albert a question…" aria-label="Your question"><button id="csend" type="submit">Send</button></form>
 </div>
 <div class="hud" id="tour">
   <button id="prev" aria-label="Previous piece">Back</button>
@@ -90,57 +123,57 @@ try{await Promise.race([Promise.all([
 
 /* ---------- THE MANIFEST: one mind = one list. Swap this list (and the builders it names) to make another room. ---------- */
 const EX=[
- {id:'compass',title:'The compass',date:'Munich, about 1884',view:[-1.4,2.6],look:[-3,1.3,1.8],
+ {id:'compass',ask:'What do you remember about the compass your father showed you when you were a boy?',title:'The compass',date:'Munich, about 1884',view:[-1.4,2.6],look:[-3,1.3,1.8],
   body:'He was about five and sick in bed when his father Hermann handed him a pocket compass. The needle kept pointing one way no matter how he turned the case. He wrote decades later that the experience left a deep and lasting impression: something hidden had to be behind things.',
   real:'The original compass is not known to survive. This one stands in for it.'},
- {id:'violin',title:'Lina, the violin',date:'From age 6, for life',view:[1.7,-1.5],look:[3.2,1.4,-.6],
+ {id:'violin',ask:'What did playing the violin do for your thinking?',title:'Lina, the violin',date:'From age 6, for life',view:[1.7,-1.5],look:[3.2,1.4,-.6],
   body:'His mother Pauline, a pianist, started him on violin lessons at about six. He disliked the drills until he found Mozart’s sonatas at thirteen, and then never stopped. He nicknamed his violin Lina and played when a physics problem had him stuck.',
   real:'He owned several. One made for him in 1933 by Oscar Steger was sold at auction in 2018.'},
- {id:'books',title:'The Olympia Academy shelf',date:'Bern, 1902',view:[-4.5,-2.6],look:[-6.8,1.5,-2.8],
+ {id:'books',ask:'What did you take from reading Hume and Mach with the Olympia Academy?',title:'The Olympia Academy shelf',date:'Bern, 1902',view:[-4.5,-2.6],look:[-6.8,1.5,-2.8],
   body:'Three broke young men, Einstein, Maurice Solovine and Conrad Habicht, gave their reading club a mock-grand name and met over sausage and tea. They worked through Hume, Mach, Spinoza, Poincaré and Mill, plus Don Quixote. Hume and Mach on time and measurement fed straight into relativity.',
   real:'In Museum of Minds terms this shelf is the influence graph: every spine is an edge into another mind.'},
- {id:'desk',title:'The patent clerk’s desk',date:'Bern, 1905',view:[4.4,-2.6],look:[6.4,.95,-2.6],
+ {id:'desk',ask:'What was it like working at the patent office in 1905?',title:'The patent clerk’s desk',date:'Bern, 1905',view:[4.4,-2.6],look:[6.4,.95,-2.6],
   body:'Technical Expert, Third Class, at the Swiss patent office from 1902 to 1909. In 1905, at a desk like this, he wrote four papers in one year: light quanta in March, Brownian motion in May, special relativity in June, and in September the three-page note that became E = mc².',
   real:'His Bern apartment at Kramgasse 49 is now the Einstein House museum.'},
- {id:'brown',title:'Brownian Motion',date:'Live painting · May 1905',view:[-4.6,.4],look:[-7,2,.4],
+ {id:'brown',ask:'How did you show that Brownian motion proves atoms are real?',title:'Brownian Motion',date:'Live painting · May 1905',view:[-4.6,.4],look:[-7,2,.4],
   body:'A grain of pollen in water jitters without rest. Einstein showed the jitter is exactly what you get if the water is made of molecules knocking the grain around, and predicted how far it should wander over time. Jean Perrin measured it in 1908 and the last serious doubters of atoms gave up.',
   real:'The painting is a running simulation. Watch the coral grain: its trail never repeats.'},
- {id:'photo',title:'The Photoelectric Effect',date:'Live painting · March 1905',view:[-4.8,2.9],look:[-7,1.9,2.9],
+ {id:'photo',ask:'Why did you think of light quanta as your most revolutionary idea?',title:'The Photoelectric Effect',date:'Live painting · March 1905',view:[-4.8,2.9],look:[-7,1.9,2.9],
   body:'Light knocks electrons out of metal, but only if its colour is right; brightness alone will not do it. Einstein’s answer was that light arrives in packets, each carrying energy set by its frequency. He called this his only truly revolutionary idea, and it is what the Nobel committee cited.',
   real:'Robert Millikan set out to disprove it and confirmed it instead, 1914–16.'},
- {id:'train',title:'The Light Clock',date:'Live painting · June 1905',view:[3.8,-2.3],look:[3.8,1.9,-5],
+ {id:'train',ask:'Can you walk me through the light clock on the moving train?',title:'The Light Clock',date:'Live painting · June 1905',view:[3.8,-2.3],look:[3.8,1.9,-5],
   body:'A clock made of one pulse of light bouncing between two mirrors. On the platform it ticks straight up and down. On the moving train the same pulse has to travel a longer zigzag, and since light’s speed is the same for everyone, the moving clock ticks slower. The train here runs at 0.6 c, so it keeps 4 ticks for every 5 on the platform.',
   real:'Count the two tallies in the corners as it runs.'},
- {id:'clocks',title:'Five clocks, one second',date:'Time dilation',view:[0,-1.7],look:[0,3.3,-5],
+ {id:'clocks',ask:'Does time really slow down for a moving clock, or does it only seem to?',title:'Five clocks, one second',date:'Time dilation',view:[0,-1.7],look:[0,3.3,-5],
   body:'Five identical clocks, each labelled with a speed. The one at rest keeps ordinary time. At half the speed of light a clock runs at 87 percent. At 0.87 c it runs at half speed, and at 0.995 c it barely crawls, one tick for every ten.',
   real:'This is measured daily: GPS satellites correct for it or your map would drift by kilometres.'},
- {id:'board',title:'The field equations',date:'Berlin, 25 November 1915',view:[0,-2.1],look:[0,1.75,-5],
+ {id:'board',ask:'What do your field equations say, in plain words?',title:'The field equations',date:'Berlin, 25 November 1915',view:[0,-2.1],look:[0,1.75,-5],
   body:'After eight years of false starts he presented these to the Prussian Academy. The left side describes the shape of space and time, the right side the matter and energy in it. One line, and gravity stopped being a force and became geometry.',
   real:'A blackboard he actually wrote on, from a 1931 Oxford lecture, is kept at the History of Science Museum in Oxford.'},
- {id:'sheet',title:'Curved spacetime',date:'Kinetic sculpture',view:[0,3.1],look:[0,1.05,.3],
+ {id:'sheet',ask:'Is the rubber sheet a fair picture of curved spacetime?',title:'Curved spacetime',date:'Kinetic sculpture',view:[0,3.1],look:[0,1.05,.3],
   body:'The gold mass dents the grid. The small coral body is not being pulled; it is following the straightest path available through bent space. Its oval orbit slowly swings round, the same drift seen in Mercury: 43 arcseconds a century that Newton could not explain and Einstein’s equations gave exactly.',
   real:'The rubber sheet is an analogy, and a famous one. The real curvature includes time.'},
- {id:'eclipse',title:'Eclipse',date:'Live painting · 29 May 1919',view:[-3.6,-2.4],look:[-3.6,2,-5],
+ {id:'eclipse',ask:'How did you feel when the 1919 eclipse results came in?',title:'Eclipse',date:'Live painting · 29 May 1919',view:[-3.6,-2.4],look:[-3.6,2,-5],
   body:'If mass bends space, starlight grazing the Sun should bend too, by 1.75 arcseconds, and the only time you can see stars beside the Sun is a total eclipse. Arthur Eddington photographed one from the island of Príncipe while a second team worked at Sobral in Brazil. The stars had moved. Einstein woke up world famous that November.',
   real:'Hollow rings mark where each star really is. The bright dots show where it appears as the Sun slides in front.'},
- {id:'nobel',title:'The Nobel medal',date:'Prize for 1921',view:[-1.3,-.4],look:[-2.8,1.35,-1.2],
+ {id:'nobel',ask:'What did you make of the Nobel Prize citing the photoelectric effect and not relativity?',title:'The Nobel medal',date:'Prize for 1921',view:[-1.3,-.4],look:[-2.8,1.35,-1.2],
   body:'Awarded for the photoelectric effect, with relativity still judged too unproven to name. He was travelling in Japan and missed the ceremony. The prize money went to his first wife Mileva Marić, as their divorce agreement had promised years before he won.',
   real:'The 1921 prize was held over and announced in November 1922.'},
- {id:'boat',title:'Tümmler, the sailboat',date:'Caputh, 1929',view:[1.4,2.7],look:[3,1.35,1.8],
+ {id:'boat',ask:'What did sailing give you?',title:'Tümmler, the sailboat',date:'Caputh, 1929',view:[1.4,2.7],look:[3,1.35,1.8],
   body:'Friends gave him a sailboat for his fiftieth birthday and he named it Tümmler, porpoise. He sailed the lakes near his summer house at Caputh for hours, usually alone, though he never learned to swim. The Nazi government seized the boat in 1933 after he left Germany for good.',
   real:'What became of Tümmler after it was sold off is unknown.'},
- {id:'letter',title:'The letter to Roosevelt',date:'2 August 1939',view:[4.6,-3.2],look:[7,2,-3.2],
+ {id:'letter',ask:'Do you regret signing the letter to Roosevelt?',title:'The letter to Roosevelt',date:'2 August 1939',view:[4.6,-3.2],look:[7,2,-3.2],
   body:'Drafted with physicist Leo Szilard and signed on Long Island, it warned the President that uranium might be made into a bomb and that Germany might be trying. It was delivered that October and helped start what became the Manhattan Project, in which Einstein took no part. He later called signing it the one great mistake of his life.',
   real:'The signed letter is held at the Franklin D. Roosevelt Presidential Library in Hyde Park, New York.'},
- {id:'pipe',title:'The pipe',date:'Princeton years',view:[5.1,-1.4],look:[6.4,.85,-2.15],
+ {id:'pipe',ask:'What were you still hoping to find in your last years at Princeton?',title:'The pipe',date:'Princeton years',view:[5.1,-1.4],look:[6.4,.85,-2.15],
   body:'By the end his doctors had cut off the tobacco, so he often just chewed on the empty pipe while he worked. He spent his last two decades at Princeton looking for a single theory to join gravity and electromagnetism, and did not find it.',
   real:'One of his briar pipes, the stem bitten through, is in the Smithsonian’s National Museum of American History.'},
- {id:'waves',title:'Gravitational Waves',date:'Live painting · predicted 1916, heard 2015',view:[4.6,.6],look:[7,2,.6],
+ {id:'waves',ask:'You doubted gravitational waves would ever be detected. What do you make of LIGO?',title:'Gravitational Waves',date:'Live painting · predicted 1916, heard 2015',view:[4.6,.6],look:[7,2,.6],
   body:'His equations said that violent events should send ripples through space itself. He doubted anyone would ever detect something so faint. On 14 September 2015 the LIGO detectors caught the ripple from two black holes spiralling together 1.3 billion light years away: the rising chirp traced along the bottom.',
   real:'The measured stretch was about a thousandth of the width of a proton.'},
- {id:'slot',title:'Reserved frames',date:'For the real archive',view:[4.7,3],look:[7,2,3],
-  body:'These frames are placeholders. Each one is a named slot that takes a photograph, a scanned manuscript page or a film clip, so the room can hold real archival material as soon as it is licensed or cleared. Everything else in this room was drawn by code.',
-  real:'Good sources: the Einstein Archives Online at the Hebrew University, the Library of Congress, and Wikimedia Commons for public-domain items.'},
+ {id:'slot',ask:'',title:'The speaking frame',date:'Museum of Minds',view:[4.7,3],look:[7,2,3],
+  body:'This frame is where Einstein answers. For now the conversation is in text: ask him anything here, or use the Ask button on any piece in the room. The replies come from the Museum of Minds model, which draws on his own letters and papers. A video portrait is planned for this spot.',
+  real:'An AI interpretation, not his words. Each reply shows how many sources it drew on.'},
  {id:'door',title:'The next room',date:'Room II',view:[0,2.3],look:[0,1.4,5],
   body:'Every piece in this room comes from one list: a title, a date, a story, a position and a kind of object. Swap the list and the wallpaper monogram and the same walls become another mind. Washington’s study, with the surveyor’s chain, the false teeth and the key to the Bastille, is the obvious second.',
   real:'The door is painted shut for now.'}
@@ -331,13 +364,13 @@ livePainting('waves',function(g,t,w,h){g.fillStyle='#070b1e';g.fillRect(0,0,w,h)
   g.strokeStyle='#1b2a6b';g.lineWidth=2;g.beginPath();g.moveTo(200,452);for(let x=200;x<330;x+=6)g.lineTo(x,452+Math.sin(x*.35)*9*Math.cos(x*.07));g.stroke();
   const f=framed(.9,1.2,tex(c),M.ink);onWall(f,'E',-3.2,2.0);reg(f,'letter');marker(f,'letter',.5,-.62,.1);})();
 
-function slotFrame(label,w,h,wall,u,y,withMarker){const [c,g]=cv(400,Math.round(400*h/w));const ch=c.height;g.fillStyle=C.pink;g.fillRect(0,0,400,ch);
+function slotFrame(label,w,h,wall,u,y,withMarker,head){const [c,g]=cv(400,Math.round(400*h/w));const ch=c.height;g.fillStyle=C.pink;g.fillRect(0,0,400,ch);
   g.strokeStyle=C.oxblood;g.lineWidth=3;g.setLineDash([12,9]);g.strokeRect(22,22,356,ch-44);g.setLineDash([]);
   g.strokeStyle='rgba(74,20,32,.25)';g.beginPath();g.moveTo(22,22);g.lineTo(378,ch-22);g.moveTo(378,22);g.lineTo(22,ch-22);g.stroke();
-  g.fillStyle=C.pink;g.fillRect(60,ch/2-52,280,104);g.fillStyle=C.oxblood;g.textAlign='center';g.font='italic 700 34px '+DISPLAY;g.fillText('Reserved',200,ch/2-8);
+  g.fillStyle=C.pink;g.fillRect(60,ch/2-52,280,104);g.fillStyle=C.oxblood;g.textAlign='center';g.font='italic 700 34px '+DISPLAY;g.fillText(head||'Reserved',200,ch/2-8);
   g.font='600 15px Figtree,sans-serif';g.fillText(label.toUpperCase(),200,ch/2+22);
   const f=framed(w,h,tex(c),M.gold);onWall(f,wall,u,y);reg(f,'slot');if(withMarker)marker(f,'slot',w/2+.02,-h/2-.02,.1);}
-slotFrame('photograph · Princeton',1.3,1.0,'E',3.0,2.0,true);
+slotFrame('tap to talk with him',1.3,1.0,'E',3.0,2.0,true,'Ask Einstein');
 slotFrame('manuscript page · 1905',.8,1.05,'E',-1.75,2.25,false);
 
 (function posters(){const P=[
@@ -462,7 +495,7 @@ const obst=[[0,.3,1.6],[-3,1.8,.78],[3.2,-.6,.78],[-2.8,-1.2,.78],[3,1.8,.78],[6
 function clampPos(o){o.x=Math.max(-W/2+.45,Math.min(W/2-.45,o.x));o.z=Math.max(-D/2+.45,Math.min(D/2-.45,o.z));
   obst.forEach(c=>{const dx=o.x-c[0],dz=o.z-c[1],d=Math.hypot(dx,dz);if(d<c[2]&&d>1e-4){o.x=c[0]+dx/d*c[2];o.z=c[1]+dz/d*c[2];}});}
 const keys={};let joy={x:0,y:0};
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();});
+addEventListener('keydown',e=>{if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;keys[e.key.toLowerCase()]=1;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0;});
 const el=renderer.domElement,ptr={};const hint=document.getElementById('hint');
 function wake(){hint.classList.add('off');}
@@ -488,11 +521,27 @@ stick.addEventListener('pointerup',se);stick.addEventListener('pointercancel',se
 
 /* ---------- card + tour ---------- */
 const card=document.getElementById('card'),$=id=>document.getElementById(id);let cur=-1;
-function closeCard(){card.classList.remove('on');document.body.classList.remove('reading');}
+function closeCard(){card.classList.remove('on');if(!chat.classList.contains('on'))document.body.classList.remove('reading');}
+const API='https://museum-api-production-8ce6.up.railway.app/persona/albert-einstein/chat',chat=$('chat'),msgs=$('msgs');let convo=null,busy=false;
+function bubble(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;}
+function openChat(q){card.classList.remove('on');chat.classList.add('on');document.body.classList.add('reading');wake();for(const k in keys)keys[k]=0;
+  if(!msgs.children.length)bubble('e','Ask about his life, his physics, or anything in this room.');if(q)send(q);}
+function closeChat(){chat.classList.remove('on');document.body.classList.remove('reading');$('cin').blur();}
+async function send(text){text=(text||'').trim();if(!text||busy)return;busy=true;$('csend').disabled=true;bubble('u',text);
+  const t=bubble('a','');t.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
+  try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({message:text,conversation_id:convo,mode:'modern',length:'conversational',reading_level:'general'})});
+    clearTimeout(to);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();convo=d.conversation_id||convo;t.textContent=d.response||'';
+    const n=(d.sources||[]).length;if(n||d.confidence){const sm=document.createElement('small'),own=(d.sources||[]).filter(x=>x.knowledge_type==='own words').length;
+      sm.textContent=(n?n+' source'+(n>1?'s':'')+(own?' ('+own+' from his own writings)':''):'No sources cited')+(d.confidence?' · grounding: '+d.confidence:'');t.appendChild(sm);}
+  }catch(err){t.remove();bubble('e','No answer came back. Check your connection and try again.');}
+  busy=false;$('csend').disabled=false;msgs.scrollTop=msgs.scrollHeight;}
+$('ask').onclick=()=>openChat();$('cx').onclick=closeChat;$('cform').addEventListener('submit',e=>{e.preventDefault();const i=$('cin'),v=i.value;i.value='';send(v);});
+$('askthis').onclick=()=>{const e=EX[cur];openChat(e&&e.ask);};
 function go(i){if(i<0)return;cur=i;const e=EX[i];
   $('cno').textContent='No. '+ROM[i]+' of XVIII · '+e.date;$('ctitle').textContent=e.title;$('cbody').textContent=e.body;
   $('creal').innerHTML='';const b=document.createElement('b');b.textContent='The real thing: ';$('creal').appendChild(b);$('creal').appendChild(document.createTextNode(e.real));
-  $('play').style.display=e.id==='violin'?'inline-block':'none';card.scrollTop=0;card.classList.add('on');document.body.classList.add('reading');
+  $('play').style.display=e.id==='violin'?'inline-block':'none';$('askthis').style.display=e.ask!=null?'inline-block':'none';$('askthis').textContent=e.ask?'Ask him about this':'Open the conversation';chat.classList.remove('on');card.scrollTop=0;card.classList.add('on');document.body.classList.add('reading');
   $('wname').textContent=e.title;$('wno').textContent=(i+1)+' of '+EX.length;wake();
   const dx=e.look[0]-e.view[0],dz=e.look[2]-e.view[1],dy=e.look[1]-1.6,portrait=innerHeight>innerWidth;
   const far=portrait?1.3:1,vp={x:e.look[0]-dx*far,z:e.look[2]-dz*far};clampPos(vp);
