@@ -58,7 +58,9 @@ body.reading #stick{display:none}
   background:rgba(239,230,208,.98);color:#1b1410;border-radius:14px;border:2px solid var(--gold);box-shadow:0 0 0 5px var(--emerald),0 12px 40px rgba(0,0,0,.6);pointer-events:auto;
   transform:translateY(calc(100% + 120px));transition:transform .35s ease;-webkit-user-select:text;user-select:text}
 #chat.on{transform:none}
-#chead{flex:none;padding:10px 52px 8px 16px;border-bottom:1px solid rgba(74,20,32,.25)}
+#cv{position:absolute;top:10px;right:54px;height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--oxblood);background:transparent;color:var(--oxblood);font:600 13px var(--body);cursor:pointer}
+#cv[aria-pressed=true]{background:var(--oxblood);color:var(--cream)}
+#chead{flex:none;padding:10px 150px 8px 16px;border-bottom:1px solid rgba(74,20,32,.25)}
 #chead b{display:block;font:700 20px/1.1 var(--display);color:var(--emerald)}
 #chead span{font-size:12px;color:#4a3a2c}
 #chead a{color:var(--oxblood)}
@@ -97,7 +99,7 @@ body.reading #stick{display:none}
   <p class="real" id="creal"></p>
 </div>
 <div class="hud" id="chat" role="dialog" aria-label="Conversation with Einstein">
-  <button id="cx" aria-label="Close conversation">×</button>
+  <button id="cx" aria-label="Close conversation">×</button><button id="cv" aria-pressed="false">Voice off</button>
   <div id="chead"><b>Ask Einstein</b><span>An AI interpretation grounded in his writings, from <a href="https://www.museumofminds.com/albert-einstein/">Museum of Minds</a>. Not his actual words.</span></div>
   <div id="msgs" aria-live="polite"></div>
   <form id="cform"><input id="cin" type="text" autocomplete="off" placeholder="Ask Albert a question…" aria-label="Your question"><button id="csend" type="submit">Send</button></form>
@@ -172,7 +174,7 @@ const EX=[
   body:'His equations said that violent events should send ripples through space itself. He doubted anyone would ever detect something so faint. On 14 September 2015 the LIGO detectors caught the ripple from two black holes spiralling together 1.3 billion light years away: the rising chirp traced along the bottom.',
   real:'The measured stretch was about a thousandth of the width of a proton.'},
  {id:'slot',ask:'',title:'The speaking frame',date:'Museum of Minds',view:[4.7,3],look:[7,2,3],
-  body:'This frame is where Einstein answers. For now the conversation is in text: ask him anything here, or use the Ask button on any piece in the room. The replies come from the Museum of Minds model, which draws on his own letters and papers. A video portrait is planned for this spot.',
+  body:'This frame is where Einstein answers. Ask him anything here, or use the Ask button on any piece in the room. Turn Voice on in the conversation and he answers aloud, and this frame flickers while he speaks. The replies come from the Museum of Minds model, which draws on his own letters and papers. A video portrait is planned for this spot.',
   real:'An AI interpretation, not his words. Each reply shows how many sources it drew on.'},
  {id:'door',title:'The next room',date:'Room II',view:[0,2.3],look:[0,1.4,5],
   body:'Every piece in this room comes from one list: a title, a date, a story, a position and a kind of object. Swap the list and the wallpaper monogram and the same walls become another mind. Washington’s study, with the surveyor’s chain, the false teeth and the key to the Bastille, is the obvious second.',
@@ -369,7 +371,7 @@ function slotFrame(label,w,h,wall,u,y,withMarker,head){const [c,g]=cv(400,Math.r
   g.strokeStyle='rgba(74,20,32,.25)';g.beginPath();g.moveTo(22,22);g.lineTo(378,ch-22);g.moveTo(378,22);g.lineTo(22,ch-22);g.stroke();
   g.fillStyle=C.pink;g.fillRect(60,ch/2-52,280,104);g.fillStyle=C.oxblood;g.textAlign='center';g.font='italic 700 34px '+DISPLAY;g.fillText(head||'Reserved',200,ch/2-8);
   g.font='600 15px Figtree,sans-serif';g.fillText(label.toUpperCase(),200,ch/2+22);
-  const f=framed(w,h,tex(c),M.gold);onWall(f,wall,u,y);reg(f,'slot');if(withMarker)marker(f,'slot',w/2+.02,-h/2-.02,.1);}
+  const f=framed(w,h,tex(c),M.gold);onWall(f,wall,u,y);reg(f,'slot');if(head)window._speak=f.children[2].material;if(withMarker)marker(f,'slot',w/2+.02,-h/2-.02,.1);}
 slotFrame('tap to talk with him',1.3,1.0,'E',3.0,2.0,true,'Ask Einstein');
 slotFrame('manuscript page · 1905',.8,1.05,'E',-1.75,2.25,false);
 
@@ -522,21 +524,24 @@ stick.addEventListener('pointerup',se);stick.addEventListener('pointercancel',se
 /* ---------- card + tour ---------- */
 const card=document.getElementById('card'),$=id=>document.getElementById(id);let cur=-1;
 function closeCard(){card.classList.remove('on');if(!chat.classList.contains('on'))document.body.classList.remove('reading');}
-const API='https://museum-api-production-8ce6.up.railway.app/persona/albert-einstein/chat',chat=$('chat'),msgs=$('msgs');let convo=null,busy=false;
+const API='https://museum-api-production-8ce6.up.railway.app/persona/albert-einstein/chat',chat=$('chat'),msgs=$('msgs');let convo=null,busy=false,voice=false,speaking=false;const aud=new Audio(),SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+try{voice=localStorage.getItem('ae-voice')==='1';}catch(_){}
+aud.onplaying=()=>{speaking=aud.src!==SIL;};aud.onended=aud.onpause=()=>{speaking=false;};
+function setVoice(v){voice=v;$('cv').setAttribute('aria-pressed',v);$('cv').textContent=v?'Voice on':'Voice off';try{localStorage.setItem('ae-voice',v?'1':'0');}catch(_){}if(!v){aud.pause();}else{aud.src=SIL;aud.play().catch(()=>{});}}
 function bubble(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;}
 function openChat(q){card.classList.remove('on');chat.classList.add('on');document.body.classList.add('reading');wake();for(const k in keys)keys[k]=0;
   if(!msgs.children.length)bubble('e','Ask about his life, his physics, or anything in this room.');if(q)send(q);}
 function closeChat(){chat.classList.remove('on');document.body.classList.remove('reading');$('cin').blur();}
-async function send(text){text=(text||'').trim();if(!text||busy)return;busy=true;$('csend').disabled=true;bubble('u',text);
+async function send(text){text=(text||'').trim();if(!text||busy)return;busy=true;$('csend').disabled=true;bubble('u',text);aud.pause();if(voice){aud.src=SIL;aud.play().catch(()=>{});}
   const t=bubble('a','');t.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
   try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({message:text,conversation_id:convo,mode:'modern',length:'conversational',reading_level:'general'})});
-    clearTimeout(to);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();convo=d.conversation_id||convo;t.textContent=d.response||'';
+    const r=await fetch(API+(voice?'/voice':''),{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({message:text,conversation_id:convo,mode:'modern',length:'conversational',reading_level:'general'})});
+    clearTimeout(to);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();convo=d.conversation_id||convo;t.textContent=d.response||'';if(voice&&d.audio_base64){aud.src='data:audio/mpeg;base64,'+d.audio_base64;aud.play().catch(()=>{bubble('e','Your browser blocked the audio. Tap Voice off and on again, then ask once more.');});}
     const n=(d.sources||[]).length;if(n||d.confidence){const sm=document.createElement('small'),own=(d.sources||[]).filter(x=>x.knowledge_type==='own words').length;
       sm.textContent=(n?n+' source'+(n>1?'s':'')+(own?' ('+own+' from his own writings)':''):'No sources cited')+(d.confidence?' · grounding: '+d.confidence:'');t.appendChild(sm);}
   }catch(err){t.remove();bubble('e','No answer came back. Check your connection and try again.');}
   busy=false;$('csend').disabled=false;msgs.scrollTop=msgs.scrollHeight;}
-$('ask').onclick=()=>openChat();$('cx').onclick=closeChat;$('cform').addEventListener('submit',e=>{e.preventDefault();const i=$('cin'),v=i.value;i.value='';send(v);});
+$('cv').onclick=()=>setVoice(!voice);$('cv').setAttribute('aria-pressed',voice);$('cv').textContent=voice?'Voice on':'Voice off';$('ask').onclick=()=>openChat();$('cx').onclick=closeChat;$('cform').addEventListener('submit',e=>{e.preventDefault();const i=$('cin'),v=i.value;i.value='';send(v);});
 $('askthis').onclick=()=>{const e=EX[cur];openChat(e&&e.ask);};
 function go(i){if(i<0)return;cur=i;const e=EX[i];
   $('cno').textContent='No. '+ROM[i]+' of XVIII · '+e.date;$('ctitle').textContent=e.title;$('cbody').textContent=e.body;
@@ -576,6 +581,7 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/
     _boat.rotation.z=Math.sin(T*1.3)*.06;_needle.rotation.y=Math.sin(T*.7)*.5*Math.exp(-((T%9))*.5)+.3;
     _clk.forEach(c=>{c[0].rotation.z=-T*c[1]*Math.PI/30*6;});
     chand.rotation.y+=dt*.1;chand.children.forEach(o=>{if(o.userData.sp)o.rotation.z+=dt*o.userData.sp;});
+    if(window._speak)window._speak.color.setScalar(speaking?1.15+.35*Math.sin(T*9):1);
     markers.forEach(m=>{m.position.y=m.userData.by+Math.sin(T*2+m.userData.ph)*.025;});
   }
   renderer.render(scene,camera);}
