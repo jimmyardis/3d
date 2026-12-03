@@ -3,7 +3,8 @@
 Walkable 3D rooms built with three.js.
 
 - `naturalist/` — The Naturalist's Room
-- `einstein/` — Einstein: Cabinet of a Mind
+- `einstein/` — Einstein: Cabinet of a Mind (stylized)
+- `einstein-study/` — Einstein's Study (photoreal version of the same room)
 
 Served by GitHub Pages from the root of `main`.
 
