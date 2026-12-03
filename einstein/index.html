@@ -84,13 +84,13 @@ body.reading #stick{display:none}
 @media (prefers-reduced-motion:reduce){#chat{transition:none}.dots i{animation:none}}
 #fail{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;z-index:9}
 @media (prefers-reduced-motion:reduce){#card,#hint{transition:none}}
-</style>
+#home{top:60px;right:12px;pointer-events:auto;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--gold,#c2a15a);background:rgba(10,8,6,.62);color:#f3ead6;font:600 13px var(--body,system-ui,sans-serif);cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}#home:hover,#home:focus-visible{background:rgba(10,8,6,.82)}@media (max-width:700px){#home{top:auto;bottom:74px;right:16px;width:44px;height:44px;padding:0;border-radius:22px;font-size:20px;line-height:1}#home .hl{display:none}}</style>
 </head>
 <body>
 <div id="stage"></div>
 <div class="hud" id="name"><b>Einstein</b><span>Cabinet of a Mind · Room I</span></div>
 <div class="hud" id="hint">Drag to look around. Walk with the joystick or the W A S D keys, or tap the floor. Tap anything with a gold number, or use Next to be walked through all 18 pieces. Ask Einstein, top right, opens a conversation with him.</div>
-<button class="hud" id="ask">Ask Einstein</button>
+<button class="hud" id="ask">Ask Einstein</button><button class="hud" id="home" title="Return to where you started (R)" aria-label="Back to start"><span aria-hidden="true">&#8634;</span><span class="hl"> Back to start</span></button>
 <div class="hud" id="stick" aria-hidden="true"><i></i></div>
 <div class="hud" id="card" role="dialog" aria-live="polite">
   <button id="x" aria-label="Close card">×</button>
@@ -614,6 +614,12 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/
   VZ.update(T,speaking);
   renderer.render(scene,camera);}
 requestAnimationFrame(tick);
+
+/* back to start: glide to the starting spot and view (button or R key) */
+const HOME={x:0,z:4.1,yaw:0,pitch:-.04};
+function goHome(){if(typeof closeCard==='function')closeCard();glide={x:HOME.x,z:HOME.z,yaw:HOME.yaw,pitch:HOME.pitch,k:0};if(reduce){Object.assign(P,{x:HOME.x,z:HOME.z,yaw:HOME.yaw,pitch:HOME.pitch});glide=null;}}
+document.getElementById('home').addEventListener('click',e=>{e.stopPropagation();goHome();e.currentTarget.blur();});
+addEventListener('keydown',e=>{if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='r'||e.key==='R')goHome();});
 })();
 </script>
 </body>

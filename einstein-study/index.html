@@ -93,13 +93,13 @@ body.reading #stick{display:none}
 
 #chead b{font:400 22px/1.1 var(--display)}
 #ask,#askthis,#cv,#csend{font-family:var(--body)}
-</style>
+#home{top:60px;right:12px;pointer-events:auto;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--gold,#c2a15a);background:rgba(10,8,6,.62);color:#f3ead6;font:600 13px var(--body,system-ui,sans-serif);cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}#home:hover,#home:focus-visible{background:rgba(10,8,6,.82)}@media (max-width:700px){#home{top:auto;bottom:74px;right:16px;width:44px;height:44px;padding:0;border-radius:22px;font-size:20px;line-height:1}#home .hl{display:none}}</style>
 </head>
 <body>
 <div id="stage"></div><div id="vig"></div>
 <div class="hud" id="name"><b>Einstein’s Study</b><span>The photoreal room</span></div>
 <div class="hud" id="hint">Drag to look. Walk with the joystick or W A S D, or tap the floor. Tap a numbered tag or a portrait, or use Next to be walked round all 18 pieces. Ask Einstein, top right, opens a conversation with him.</div>
-<button class="hud" id="ask">Ask Einstein</button>
+<button class="hud" id="ask">Ask Einstein</button><button class="hud" id="home" title="Return to where you started (R)" aria-label="Back to start"><span aria-hidden="true">&#8634;</span><span class="hl"> Back to start</span></button>
 <div class="hud" id="stick" aria-hidden="true"><i></i></div>
 <div class="hud" id="card" role="dialog" aria-live="polite">
   <button id="x" aria-label="Close card">×</button>
@@ -665,6 +665,12 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/
     markers.forEach(m=>{m.position.y=m.userData.by+Math.sin(T*1.6+m.userData.ph)*.012;});}
   VZ.update(T,speaking);
   renderer.render(scene,camera);}
+
+/* back to start: glide to the starting spot and view (button or R key) */
+const HOME={x:.2,z:2.95,yaw:0,pitch:-.03};
+function goHome(){if(typeof closeCard==='function')closeCard();glide={x:HOME.x,z:HOME.z,yaw:HOME.yaw,pitch:HOME.pitch,k:0};if(reduce){Object.assign(P,{x:HOME.x,z:HOME.z,yaw:HOME.yaw,pitch:HOME.pitch});glide=null;}}
+document.getElementById('home').addEventListener('click',e=>{e.stopPropagation();goHome();e.currentTarget.blur();});
+addEventListener('keydown',e=>{if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='r'||e.key==='R')goHome();});
 })();
 </script>
 </body>
