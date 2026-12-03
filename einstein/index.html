@@ -534,9 +534,10 @@ const SC={compass:'a pocket compass like the one your father showed you, under g
   eclipse:'a moving picture of the 1919 eclipse',nobel:'your Nobel medal',boat:'a model of your sailboat Tummler',letter:'the 1939 letter to Roosevelt, framed',pipe:'your pipe, lying on the desk',
   waves:'a moving picture of gravitational waves from two black holes',slot:'a gilt frame on the wall from which you speak',door:'a painted door to a next room, for George Washington'};
 function lookingAt(){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let best=null,bs=.8;EX.forEach(e=>{const dx=e.look[0]-P.x,dz=e.look[2]-P.z,d=Math.hypot(dx,dz);if(d<.05||d>6.5)return;const c=(dx*fx+dz*fz)/d-d*.025;if(c>bs){bs=c;best=e;}});return best;}
-function sceneNote(first,at){const a=at||lookingAt(),now=a?' The visitor is looking at: '+SC[a.id]+'.':'';
-  if(first)return '(Scene note, not spoken by the visitor: you and the visitor are standing together in a room that holds objects from your life, and you can see them. In the room: '+EX.map(e=>SC[e.id]).join('; ')+'.'+now+' Answer as someone standing there with them. If they ask about something that is not in the room, say so.)\n\nVisitor: ';
-  return a?'(Scene note: the visitor is now looking at: '+SC[a.id]+'.)\n\nVisitor: ':'';}
+// Sent every turn as the API's separate `scene` field: the model sees it, but it stays out of
+// passage retrieval and out of the stored conversation, so it never reads as the visitor's words.
+function roomScene(at){const a=at||lookingAt();
+  return 'You and the visitor are standing together in a room that holds objects from your life, and you can see them. In the room: '+EX.map(e=>SC[e.id]).join('; ')+'.'+(a?' The visitor is looking at: '+SC[a.id]+'.':'')+' Answer as someone standing there with them. If they ask about something that is not in the room, say so.';}
 let noAudioTold=false;
 function bubble(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;}
 function openChat(q,at){card.classList.remove('on');chat.classList.add('on');document.body.classList.add('reading');wake();for(const k in keys)keys[k]=0;
@@ -545,7 +546,7 @@ function closeChat(){chat.classList.remove('on');document.body.classList.remove(
 async function send(text,at){text=(text||'').trim();if(!text||busy)return;busy=true;$('csend').disabled=true;bubble('u',text);aud.pause();if(voice){aud.src=SIL;aud.play().catch(()=>{});}
   const t=bubble('a','');t.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
   try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
-    const r=await fetch(API+(voice?'/voice':''),{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({message:sceneNote(convo==null,at)+text,conversation_id:convo,mode:'modern',length:'conversational',reading_level:'general'})});
+    const r=await fetch(API+(voice?'/voice':''),{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({message:text,scene:roomScene(at),conversation_id:convo,mode:'modern',length:'conversational',reading_level:'general'})});
     clearTimeout(to);if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();convo=d.conversation_id||convo;t.textContent=d.response||'';if(voice&&!d.audio_base64&&!noAudioTold){noAudioTold=true;bubble('e','Voice is on, but the museum server sent no audio with this reply.');}
     if(voice&&d.audio_base64){aud.src='data:audio/mpeg;base64,'+d.audio_base64;aud.play().catch(()=>{bubble('e','Your browser blocked the audio. Tap Voice off and on again, then ask once more.');});}
     const n=(d.sources||[]).length;if(n||d.confidence){const sm=document.createElement('small'),own=(d.sources||[]).filter(x=>x.knowledge_type==='own words').length;
