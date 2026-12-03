@@ -68,6 +68,8 @@ body.reading #stick{display:none}
 #chat.on{transform:none}
 #cv{position:absolute;top:10px;right:54px;height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--oxblood);background:transparent;color:var(--oxblood);font:600 13px var(--body);cursor:pointer}
 #cv[aria-pressed=true]{background:var(--oxblood);color:var(--cream)}
+#cport{float:left;width:46px;height:46px;border-radius:50%;object-fit:cover;object-position:50% 25%;margin:0 10px 2px 0;border:1px solid var(--gold)}
+#viz{display:block;width:120px;height:22px;margin-top:3px}
 #chead{flex:none;padding:10px 150px 8px 16px;border-bottom:1px solid rgba(74,20,32,.25)}
 #chead b{display:block;font:700 20px/1.1 var(--display);color:var(--emerald)}
 #chead span{font-size:12px;color:#4a3a2c}
@@ -105,7 +107,7 @@ body.reading #stick{display:none}
 </div>
 <div class="hud" id="chat" role="dialog" aria-label="Conversation with Einstein">
   <button id="cx" aria-label="Close conversation">×</button><button id="cv" aria-pressed="false">Voice off</button>
-  <div id="chead"><b>Ask Einstein</b><span>An AI interpretation grounded in his writings, from <a href="https://www.museumofminds.com/albert-einstein/">Museum of Minds</a>. Not his actual words.</span></div>
+  <div id="chead"><img id="cport" alt="" hidden><b>Ask Einstein</b><span>An AI interpretation grounded in his writings, from <a href="https://www.museumofminds.com/albert-einstein/">Museum of Minds</a>. Not his actual words.</span><canvas id="viz" width="240" height="44" aria-hidden="true"></canvas></div>
   <div id="msgs" aria-live="polite"></div>
   <form id="cform"><input id="cin" type="text" autocomplete="off" placeholder="Ask Albert a question…" aria-label="Your question"><button id="csend" type="submit">Send</button></form>
 </div>
@@ -181,7 +183,7 @@ const EX=[
   body:'His equations said that violent events should send ripples through space itself. He doubted anyone would ever detect something so faint. On 14 September 2015 the LIGO detectors caught the ripple from two black holes spiralling together 1.3 billion light years away: the rising chirp traced along the bottom.',
   real:'The measured stretch was about a thousandth of the width of a proton.'},
  {id:'slot',ask:'',title:'The speaking frame',date:'Museum of Minds',view:[4.7,3],look:[7,2,3],
-  body:'This frame is where Einstein answers. Ask him anything here, or use the Ask button on any piece in the room. Turn Voice on in the conversation and he answers aloud, and this frame flickers while he speaks. The replies come from the Museum of Minds model, which draws on his own letters and papers. A video portrait is planned for this spot.',
+  body:'This frame is where Einstein answers. Ask him anything here, or use the Ask button on any piece in the room. Turn Voice on in the conversation and he answers aloud, and a wave runs across this frame while he speaks. The replies come from the Museum of Minds model, which draws on his own letters and papers.',
   real:'An AI interpretation, not his words. Each reply shows how many sources it drew on.'},
  {id:'door',title:'The next room',date:'Room II',view:[0,2.3],look:[0,1.4,5],
   body:'Every piece in this room comes from one list: a title, a date, a story, a position and a kind of object. Swap the list and the wallpaper monogram and the same walls become another mind. Washington’s study, with the surveyor’s chain, the false teeth and the key to the Bastille, is the obvious second.',
@@ -289,6 +291,19 @@ function books(k,x,y,z,n,ry){let yy=y;for(let i=0;i<n;i++){const w=rr(.2,.28),h=
     k.matte.add(g.box,c,x,yy+h/2,z,ry+rr(-.25,.25),[w,h,d]);k.matte.add(g.box,'#d9cba8',x,yy+h/2,z,ry,[w*.96,h*.72,d*.96]);yy+=h;}return yy;}
 
 /* =====================================================  BUILD  ===================================================== */
+/* ---------- speaking frame: a wave while he talks; shows portrait.jpg if that file is added to this folder ---------- */
+const VZ=(function(){const c=document.createElement('canvas');c.width=400;c.height=308;const q=c.getContext('2d'),t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;
+  const hc=document.getElementById('viz'),hq=hc.getContext('2d');let img=null,was=null,n=0;
+  const im=new Image();im.onload=()=>{img=im;const p=document.getElementById('cport');p.src=im.src;p.hidden=false;was=null;};im.onerror=()=>{};im.src='portrait.jpg';
+  function wave(g,x0,x1,y,amp,T,col,lw){g.strokeStyle=col;g.lineWidth=lw;for(let k=0;k<3;k++){g.globalAlpha=1-k*.3;g.beginPath();for(let x=x0;x<=x1;x+=4){const u=(x-x0)/(x1-x0),e=Math.sin(u*Math.PI),
+      yy=y+Math.sin(u*(9+k*4)+T*(7+k*2))*amp*e*(.55+.45*Math.sin(T*3.1+k));x===x0?g.moveTo(x,yy):g.lineTo(x,yy);}g.stroke();}g.globalAlpha=1;}
+  function draw(T,sp){q.fillStyle='#e9d7c4';q.fillRect(0,0,400,308);q.fillStyle='#5a1d1a';q.textAlign='center';
+    if(img){const s=Math.max(400/img.width,232/img.height),w=img.width*s,h=img.height*s;q.save();q.beginPath();q.rect(0,0,400,232);q.clip();q.drawImage(img,(400-w)/2,(232-h)*.3,w,h);q.restore();}
+    else{q.strokeStyle='#5a1d1a';q.lineWidth=3;q.setLineDash([12,9]);q.strokeRect(22,22,356,sp?188:264);q.setLineDash([]);q.font='italic 44px '+DISPLAY;q.fillText('Ask Einstein',200,sp?125:150);if(!sp){q.font='18px '+DISPLAY;q.fillText('TAP TO TALK WITH HIM',200,186);}}
+    if(sp)wave(q,30,370,270,26,T,'#5a1d1a',3);else if(img){q.font='18px '+DISPLAY;q.fillText('TAP TO TALK WITH HIM',200,278);}
+    t.needsUpdate=true;hq.clearRect(0,0,hc.width,hc.height);
+    if(sp)wave(hq,2,hc.width-2,hc.height/2,hc.height*.4,T,'#5a1d1a',2);else{hq.strokeStyle='rgba(90,29,26,.4)';hq.lineWidth=2;hq.beginPath();hq.moveTo(2,hc.height/2);hq.lineTo(hc.width-2,hc.height/2);hq.stroke();}}
+  return {tex:t,update(T,sp){n++;if(sp?n%2===0:was!==sp)draw(T,sp);was=sp;}};})();
 const live=[],S=384,clockHands=[],flick=[];let dust,sheet,speakMat,medal,gHands;
 function build(){
   const pm=new THREE.PMREMGenerator(renderer);TX.env.mapping=THREE.EquirectangularReflectionMapping;scene.environment=pm.fromEquirectangular(TX.env).texture;pm.dispose();
@@ -529,7 +544,7 @@ livePainting('waves',function(g,t,w,h){g.fillStyle='#070b1e';g.fillRect(0,0,w,h)
   (function(){
     const [c,q]=cv(400,308);q.fillStyle='#e9d7c4';q.fillRect(0,0,400,308);q.strokeStyle='#5a1d1a';q.lineWidth=3;q.setLineDash([12,9]);q.strokeRect(22,22,356,264);q.setLineDash([]);
     q.fillStyle='#5a1d1a';q.textAlign='center';q.font='italic 44px '+FELL;q.fillText('Ask Einstein',200,150);q.font='18px '+FELL;q.fillText('TAP TO TALK WITH HIM',200,186);
-    const a={size:1.1,h:308,w:400,gilt:1,tex:ctex(c)},p=picture(a,'S',-.2,1.75);p.userData.ex='slot';p.material=new THREE.MeshBasicMaterial({map:a.tex,color:0xcccccc});speakMat=p.material;marker('slot',.48,1.3,HD-.12);
+    const a={size:1.1,h:308,w:400,gilt:1,tex:ctex(c)},p=picture(a,'S',-.2,1.75);p.userData.ex='slot';p.material=new THREE.MeshBasicMaterial({map:VZ.tex,color:0xd6d6d6});speakMat=p.material;marker('slot',.48,1.3,HD-.12);
     const gc=model('vintage_grandfather_clock_01',2.75,.12,HD-.26,PI,1);
   })();
 
@@ -630,8 +645,8 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/
   if(!reduce||frame<3){const Lp=live[frame%live.length];Lp.draw(Lp.g,T,Lp.w,Lp.h,dt*live.length);Lp.t.needsUpdate=true;sheetUpdate(dt);
     clockHands.forEach(h=>{h[0].rotation.z=-T*h[1]*h[2]*PI/30;});if(medal)medal.rotation.y+=dt*.6;
     if(dust){dust.rotation.y=Math.sin(T*.05)*.02;dust.position.y=Math.sin(T*.12)*.06;}
-    if(speakMat)speakMat.color.setScalar(speaking?.95+.3*Math.sin(T*9):.8);
     markers.forEach(m=>{m.position.y=m.userData.by+Math.sin(T*1.6+m.userData.ph)*.012;});}
+  VZ.update(T,speaking);
   renderer.render(scene,camera);}
 })();
 </script>
