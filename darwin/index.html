@@ -61,6 +61,7 @@ body.reading #stick{display:none}
 
 #name{right:150px}
 #ask{top:10px;right:12px;pointer-events:auto;height:42px;padding:0 16px;border-radius:21px;border:1px solid var(--gold);background:var(--emerald);color:var(--cream);font:600 14px var(--body);cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.5)}
+#golink{display:none;margin:2px 8px 10px 0;height:42px;line-height:42px;padding:0 18px;border-radius:21px;background:var(--emerald);color:var(--cream);font:600 14px/42px var(--body);text-decoration:none}
 #askthis{display:none;margin:2px 8px 10px 0;height:42px;padding:0 18px;border-radius:21px;border:0;background:var(--oxblood);color:var(--cream);font:600 14px var(--body);cursor:pointer}
 #chat{left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto;height:min(58%,480px);display:flex;flex-direction:column;
   background:rgba(239,230,208,.98);color:#1b1410;border-radius:14px;border:2px solid var(--gold);box-shadow:0 0 0 5px var(--emerald),0 12px 40px rgba(0,0,0,.6);pointer-events:auto;
@@ -98,12 +99,12 @@ body.reading #stick{display:none}
 <body>
 <div id="stage"></div><div id="vig"></div>
 <div class="hud" id="name"><b>Darwin’s Room</b><span>A composite cabinet</span></div>
-<div class="hud" id="hint">Drag to look. Walk with the joystick or W A S D, or tap the floor. Tap a numbered tag or a picture, pull out the drawers of the chest, or use Next to be walked round all 21 pieces. Ask Darwin, top right, opens a conversation with him.</div>
+<div class="hud" id="hint">Drag to look. Walk with the joystick or W A S D, or tap the floor. Tap a numbered tag or a picture, pull out the drawers of the chest, or use Next to be walked round all 21 pieces. Ask Darwin, top right, opens a conversation with him. The door on the wall behind you leads into his study.</div>
 <button class="hud" id="ask">Ask Darwin</button><button class="hud" id="home" title="Return to where you started (R)" aria-label="Back to start"><span aria-hidden="true">&#8634;</span><span class="hl"> Back to start</span></button>
 <div class="hud" id="stick" aria-hidden="true"><i></i></div>
 <div class="hud" id="card" role="dialog" aria-live="polite">
   <button id="x" aria-label="Close card">×</button>
-  <div class="no" id="cno"></div><h2 id="ctitle"></h2><button id="askthis">Ask him about this</button><p id="cbody"></p><p class="real" id="creal"></p>
+  <div class="no" id="cno"></div><h2 id="ctitle"></h2><button id="askthis">Ask him about this</button><a id="golink" href="#"></a><p id="cbody"></p><p class="real" id="creal"></p>
 </div>
 <div class="hud" id="chat" role="dialog" aria-label="Conversation with Darwin">
   <button id="cx" aria-label="Close conversation">×</button><button id="cv" aria-pressed="false">Voice off</button>
@@ -125,7 +126,7 @@ body.reading #stick{display:none}
 const $=id=>document.getElementById(id);
 if(!window.THREE||!THREE.GLTFLoader){$('lmsg').textContent='The 3D library did not load. Reload the page to try again.';return;}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ART=[{"off": null, "key": "lyell", "f": "lyell.jpg", "w": 620, "h": 620, "title": "Charles Lyell", "by": "Alexander Craig", "date": "1840", "note": "The geologist whose Principles of Geology Darwin read aboard the Beagle. It taught him to see the land as the sum of small changes over immense time. Lyell later pressed him to publish before someone else did.", "wall": "N", "u": -1.07, "y": 2.2, "size": 0.46, "gilt": 1, "ex": "friends"}, {"off": null, "key": "hooker", "f": "hooker.jpg", "w": 456, "h": 620, "title": "Joseph Dalton Hooker", "by": "George Richmond", "date": "1855", "note": "The botanist who was Darwin’s closest friend and the first person he told. In 1844 Darwin wrote to him that admitting species change was “like confessing a murder”.", "wall": "N", "u": 1.07, "y": 2.2, "size": 0.46, "gilt": 1, "ex": "friends"}, {"off": null, "key": "ithink", "f": "ithink.jpg", "w": 381, "h": 620, "title": "“I think”", "by": "Charles Darwin, Notebook B", "date": "1837", "note": "", "wall": "N", "u": -1.75, "y": 1.78, "size": 0.44, "gilt": 0, "ex": "tree"}, {"off": null, "key": "diagram", "f": "diagram.jpg", "w": 820, "h": 586, "title": "The diagram in the Origin", "by": "Charles Darwin; lithograph by William West", "date": "1859", "note": "The only illustration in On the Origin of Species: lines of descent branching, most of them ending in extinction.", "wall": "N", "u": 1.98, "y": 1.75, "size": 0.62, "gilt": 0, "ex": null}, {"off": 0.045, "key": "martens", "f": "martens.jpg", "w": 900, "h": 598, "title": "HMS Beagle in Tierra del Fuego", "by": "Conrad Martens", "date": "about 1834", "note": "Martens joined the Beagle as ship’s artist at Montevideo in 1833. This is the ship in the Beagle Channel under Mount Sarmiento.", "wall": "N", "u": 3.8, "y": 2.42, "size": 1.05, "gilt": 1, "ex": null}, {"off": null, "key": "finch4", "f": "finch4.jpg", "w": 700, "h": 528, "title": "Four finches", "by": "John Gould, Journal of Researches", "date": "1845", "note": "Four beaks from one island group, from a seed-cracker to a warbler’s probe. Under this figure Darwin wrote that one might fancy one species “had been taken and modified for different ends”.", "wall": "E", "u": 0.05, "y": 2.0, "size": 0.62, "gilt": 0, "ex": "finches"}, {"off": null, "key": "angr", "f": "angr.jpg", "w": 501, "h": 700, "title": "Angraecum sesquipedale", "by": "botanical plate", "date": "19th century", "note": "The star orchid of Madagascar. Its nectar sits at the bottom of a spur about a foot long.", "wall": "S", "u": 2.08, "y": 1.8, "size": 0.52, "gilt": 0, "ex": "orchids"}, {"off": null, "key": "worm", "f": "worm.jpg", "w": 656, "h": 227, "title": "A stone sinking into the ground", "by": "Charles Darwin, Vegetable Mould and Worms", "date": "1881", "note": "", "wall": "S", "u": -1.4, "y": 1.75, "size": 0.62, "gilt": 0, "ex": "worms"}, {"off": null, "key": "title", "f": "title.jpg", "w": 436, "h": 700, "title": "On the Origin of Species", "by": "John Murray, London", "date": "24 November 1859", "note": "The title page of the first edition. 1,250 copies were printed.", "wall": "W", "u": 0.02, "y": 1.85, "size": 0.4, "gilt": 0, "ex": "origin"}, {"off": null, "key": "emma", "f": "emma.jpg", "w": 542, "h": 700, "title": "Emma Darwin", "by": "George Richmond", "date": "1840", "note": "Emma Wedgwood, his cousin, painted the year after they married. She read to him, nursed him, bore ten children and played him two games of backgammon every evening.", "wall": "W", "u": 0.9, "y": 2.0, "size": 0.5, "gilt": 1, "ex": null}, {"off": null, "key": "pouter", "f": "pouter.jpg", "w": 461, "h": 620, "title": "English Pouter", "by": "Variation of Animals and Plants under Domestication", "date": "1868", "note": "", "wall": "W", "u": 1.95, "y": 2.22, "size": 0.46, "gilt": 0, "ex": "pigeons"}, {"off": null, "key": "fantail", "f": "fantail.jpg", "w": 620, "h": 466, "title": "English Fantail", "by": "Variation of Animals and Plants under Domestication", "date": "1868", "note": "", "wall": "W", "u": 2.65, "y": 2.22, "size": 0.46, "gilt": 0, "ex": "pigeons"}, {"off": null, "key": "hbarn", "f": "hbarn.jpg", "w": 500, "h": 700, "title": "Barnacles", "by": "Ernst Haeckel, Kunstformen der Natur", "date": "1904", "note": "Drawn fifty years after Darwin’s monographs, and dedicated to the same animals.", "wall": "W", "u": -2.42, "y": 2.32, "size": 0.42, "gilt": 0, "ex": "barnacles"}];
+const ART=[{"off": null, "key": "lyell", "f": "lyell.jpg", "w": 620, "h": 620, "title": "Charles Lyell", "by": "Alexander Craig", "date": "1840", "note": "The geologist whose Principles of Geology Darwin read aboard the Beagle. It taught him to see the land as the sum of small changes over immense time. Lyell later pressed him to publish before someone else did.", "wall": "N", "u": -1.07, "y": 2.2, "size": 0.46, "gilt": 1, "ex": "friends"}, {"off": null, "key": "hooker", "f": "hooker.jpg", "w": 456, "h": 620, "title": "Joseph Dalton Hooker", "by": "George Richmond", "date": "1855", "note": "The botanist who was Darwin’s closest friend and the first person he told. In 1844 Darwin wrote to him that admitting species change was “like confessing a murder”.", "wall": "N", "u": 1.07, "y": 2.2, "size": 0.46, "gilt": 1, "ex": "friends"}, {"off": null, "key": "ithink", "f": "ithink.jpg", "w": 381, "h": 620, "title": "“I think”", "by": "Charles Darwin, Notebook B", "date": "1837", "note": "", "wall": "N", "u": -1.75, "y": 1.78, "size": 0.44, "gilt": 0, "ex": "tree"}, {"off": null, "key": "diagram", "f": "diagram.jpg", "w": 820, "h": 586, "title": "The diagram in the Origin", "by": "Charles Darwin; lithograph by William West", "date": "1859", "note": "The only illustration in On the Origin of Species: lines of descent branching, most of them ending in extinction.", "wall": "N", "u": 1.98, "y": 1.75, "size": 0.62, "gilt": 0, "ex": null}, {"off": 0.045, "key": "martens", "f": "martens.jpg", "w": 900, "h": 598, "title": "HMS Beagle in Tierra del Fuego", "by": "Conrad Martens", "date": "about 1834", "note": "Martens joined the Beagle as ship’s artist at Montevideo in 1833. This is the ship in the Beagle Channel under Mount Sarmiento.", "wall": "N", "u": 3.8, "y": 2.42, "size": 1.05, "gilt": 1, "ex": null}, {"off": 0.045, "key": "section", "f": "section.jpg", "w": 955, "h": 382, "title": "HMS Beagle in section", "by": "after Philip Gidley King", "date": "drawn years later from memory", "note": "A cutaway of the ship as fitted for the voyage, drawn by one of her midshipmen. Darwin’s seat and hammock were in the poop cabin at the stern, which he shared with the chart table.", "wall": "E", "u": -2.75, "y": 2.25, "size": 1.2, "gilt": 0, "ex": "beagle"}, {"off": 0.045, "key": "chart", "f": "chart.jpg", "w": 666, "h": 900, "title": "The Galápagos Islands", "by": "Admiralty chart from the Beagle survey", "date": "1841", "note": "Surveyed by FitzRoy’s officers in 1835 while Darwin collected ashore.", "wall": "E", "u": -1.4, "y": 2.0, "size": 0.72, "gilt": 0, "ex": "tortoise"}, {"off": null, "key": "finch4", "f": "finch4.jpg", "w": 700, "h": 528, "title": "Four finches", "by": "John Gould, Journal of Researches", "date": "1845", "note": "Four beaks from one island group, from a seed-cracker to a warbler’s probe. Under this figure Darwin wrote that one might fancy one species “had been taken and modified for different ends”.", "wall": "E", "u": 0.05, "y": 2.0, "size": 0.62, "gilt": 0, "ex": "finches"}, {"off": null, "key": "megath", "f": "megath.jpg", "w": 556, "h": 800, "title": "Megatherium: the bones of the foot", "by": "Richard Owen, Memoir on the Megatherium", "date": "1861", "note": "A foot of the giant ground sloth. Darwin dug Megatherium remains out of the cliffs at Punta Alta in 1832.", "wall": "E", "u": 1.2, "y": 2.0, "size": 0.62, "gilt": 0, "ex": "fossils"}, {"off": null, "key": "angr", "f": "angr.jpg", "w": 501, "h": 700, "title": "Angraecum sesquipedale", "by": "botanical plate", "date": "19th century", "note": "The star orchid of Madagascar. Its nectar sits at the bottom of a spur about a foot long.", "wall": "S", "u": 2.08, "y": 1.8, "size": 0.52, "gilt": 0, "ex": "orchids"}, {"off": null, "key": "richmond", "f": "richmond.jpg", "w": 523, "h": 700, "title": "Charles Darwin, aged about 31", "by": "George Richmond, watercolour", "date": "1840", "note": "Painted the year after he married, four years home from the Beagle.", "wall": "S", "u": 4.35, "y": 1.85, "size": 0.5, "gilt": 1, "ex": null}, {"off": null, "key": "worm", "f": "worm.jpg", "w": 656, "h": 227, "title": "A stone sinking into the ground", "by": "Charles Darwin, Vegetable Mould and Worms", "date": "1881", "note": "", "wall": "S", "u": -1.4, "y": 1.75, "size": 0.62, "gilt": 0, "ex": "worms"}, {"off": null, "key": "punch", "f": "punch.jpg", "w": 742, "h": 820, "title": "Man is but a Worm", "by": "Linley Sambourne, Punch’s Almanack", "date": "1882", "note": "The cartoon that greeted his worm book: a spiral from worm, through monkeys, to an English gentleman, with Darwin presiding.", "wall": "S", "u": -3.7, "y": 1.9, "size": 0.6, "gilt": 0, "ex": "worms"}, {"off": null, "key": "hbarn", "f": "hbarn.jpg", "w": 500, "h": 700, "title": "Barnacles", "by": "Ernst Haeckel, Kunstformen der Natur", "date": "1904", "note": "Drawn fifty years after Darwin’s monographs, of the same animals.", "wall": "W", "u": 0.05, "y": 1.9, "size": 0.4, "gilt": 0, "ex": "barnacles"}, {"off": null, "key": "title", "f": "title.jpg", "w": 436, "h": 700, "title": "On the Origin of Species", "by": "John Murray, London", "date": "24 November 1859", "note": "The title page of the first edition. 1,250 copies were printed.", "wall": "W", "u": 0.47, "y": 1.9, "size": 0.3, "gilt": 0, "ex": "origin"}, {"off": null, "key": "emma", "f": "emma.jpg", "w": 542, "h": 700, "title": "Emma Darwin", "by": "George Richmond", "date": "1840", "note": "Emma Wedgwood, his cousin, painted the year after they married. She read to him, nursed him, bore ten children and played him two games of backgammon every evening.", "wall": "W", "u": 1.1, "y": 2.0, "size": 0.48, "gilt": 1, "ex": null}, {"off": null, "key": "pouter", "f": "pouter.jpg", "w": 461, "h": 620, "title": "English Pouter", "by": "Variation of Animals and Plants under Domestication", "date": "1868", "note": "", "wall": "W", "u": 1.95, "y": 2.22, "size": 0.46, "gilt": 0, "ex": "pigeons"}, {"off": null, "key": "fantail", "f": "fantail.jpg", "w": 620, "h": 466, "title": "English Fantail", "by": "Variation of Animals and Plants under Domestication", "date": "1868", "note": "", "wall": "W", "u": 2.65, "y": 2.22, "size": 0.46, "gilt": 0, "ex": "pigeons"}];
 const FELL="'IM Fell English',Georgia,serif",DISPLAY=FELL,SCRIPT="'Snell Roundhand','Segoe Script',cursive",CHALK="Caveat,'Segoe Script',cursive",TYPEW="'Special Elite','Courier New',monospace";
 const C={emerald:'#243b35',oxblood:'#5a1d1a',gold:'#c2a15a',cream:'#ece2cb',ink:'#141a2c',coral:'#c9603f',navy:'#16224f',pink:'#e6c9b8'};
 const W=10,D=8,H=3.3,HW=W/2,HD=D/2,PI=Math.PI;
@@ -138,7 +139,7 @@ const EX=[
   real:'More beetles are in the chest below. Tap a drawer to pull it out.'},
  {id:'beagle',ask:'What was life like aboard the Beagle?',title:'The Beagle corner',date:'27 December 1831 to 2 October 1836',view:[3.1,-1.5],look:[4.3,1.3,-3.5],
   body:'He was 22 when he sailed as companion to Captain Robert FitzRoy on a survey voyage planned for two years. It took nearly five. He slept in a hammock slung over the chart table in the poop cabin, was seasick the whole way, and spent every day he could on land.',
-  real:'The painting is by Conrad Martens, the ship’s artist.'},
+  real:'The painting is by Conrad Martens, the ship’s artist. The model on the sea chest is a scan of a Dutch merchantman from Poly Haven, standing in for the Beagle.'},
  {id:'fossils',ask:'What did the giant fossils you dug up in South America tell you?',title:'Bones from Punta Alta',date:'Argentina, 1832–33',view:[1.75,1.75],look:[1.75,.85,.45],
   body:'In the cliffs and gravels of Argentina he dug out the remains of giant ground sloths, armoured beasts like huge armadillos, and the rhinoceros-sized Toxodon. What struck him was that the extinct giants resembled the small sloths and armadillos still living in the same country.',
   real:'These bones are built by code. The originals went to the Royal College of Surgeons, and many are now in the Natural History Museum, London.'},
@@ -183,7 +184,7 @@ const EX=[
   real:'Emma’s portrait above is by George Richmond, 1840.'},
  {id:'sandwalk',ask:'What did you think about on the Sandwalk?',title:'The Sandwalk',date:'His thinking path',view:[.9,1.9],look:[.9,1.3,4],
   body:'He rented a strip of land at the end of the garden, planted it with trees and laid a gravel path round it. He walked a set number of laps every day at noon, whatever the weather. To save counting, he stacked flints at the start and kicked one away each time he passed.',
-  real:'The view through the doorway is painted by code. The path is still there at Down House.'},
+  real:'The door, the flints and the stick stand in for the path, which is still there at Down House.'},
  {id:'worms',ask:'Why did you finish your life’s work with a book about worms?',title:'The worm pot',date:'1881',view:[-.55,2.3],look:[-.55,.6,3.6],
   body:'His last book was about earthworms, which he had watched for forty years. He kept them in pots indoors and tested their senses: his son played the bassoon to them and Emma the piano. They ignored the music but flinched when the pot stood on the piano and felt the notes. The book outsold the Origin at first.',
   real:'He showed that worms bury stones and ruins by slowly turning over the whole surface of the soil.'},
@@ -194,8 +195,8 @@ const EX=[
   body:'This frame over the fireplace is where Darwin answers. Ask him anything here, or use the Ask button on any piece in the room. Turn Voice on in the conversation and he answers aloud, and a wave runs across the frame while he speaks. The replies come from the Museum of Minds model, which draws on his own books, notebooks and letters.',
   real:'An AI interpretation, not his words. The portrait is the oil painting by John Collier, 1881, public domain.'},
  {id:'door',title:'The study at Down House',date:'Next room',view:[-2.4,1.9],look:[-2.4,1.3,4],
-  body:'This room is a composite: the voyage, the islands, the greenhouse and the garden path gathered round one fireplace. Through this door will be the study itself, laid out as he actually kept it.',
-  real:'The door is shut for now.'}
+  body:'This room is a composite: the voyage, the islands, the plant bench and the garden path gathered round one fireplace. Through this door is the study itself, set out the way he kept it.',
+  real:'Tap “Walk into the study” to go through.',href:'../darwin-study/',hrefText:'Walk into the study'}
 ];
 const DRAW=[
  ['Coleoptera','Beetles','His first love. About one in every four named animal species is a beetle, and as a student he once found his name printed in a book of British insects, next to a beetle he had caught.','The colours on the metallic ones come from the structure of the shell, not pigment, so they never fade.'],
@@ -221,9 +222,9 @@ const ANISO=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0a0806);
 const camera=new THREE.PerspectiveCamera(70,1,.05,40);camera.rotation.order='YXZ';
 const mgr=new THREE.LoadingManager(),TL=new THREE.TextureLoader(mgr),GL=new THREE.GLTFLoader(mgr),TX={},MD={};
-['wall_d','wall_n','wall_r','floor_d','floor_n','floor_r','rose_d','rose_r','dark_d','dark_n','worn_d','env'].forEach(n=>{
+['wall_d','wall_n','wall_r','floor_d','floor_n','floor_r','rose_d','rose_r','dark_d','dark_n','worn_d','linen_d','velvet_d','carpet_d','carpet_n','paper_d','paper_n','env'].forEach(n=>{
   const t=TX[n]=TL.load('t/'+n+'.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=ANISO;if(/_d$|env/.test(n))t.encoding=THREE.sRGBEncoding;});
-["ArmChair_01", "ClassicConsole_01", "WoodenTable_01", "WoodenTable_03", "fancy_picture_frame_01", "lambis_shell", "magnifying_glass_01", "planter_pot_clay", "potted_plant_02", "potted_plant_04", "seadogs_compass", "small_wooden_table_01", "vintage_microscope", "vintage_oil_lamp", "watering_can_metal_01", "wicker_basket_01", "wooden_bookshelf_worn", "wooden_bucket_01", "wooden_crate_01", "wooden_stool_01"]
+["ClassicConsole_01", "WoodenTable_01", "vintage_microscope", "vintage_oil_lamp", "magnifying_glass_01", "seadogs_compass", "wicker_basket_01", "fancy_picture_frame_01", "lambis_shell", "wooden_bookshelf_worn", "WoodenTable_03", "ArmChair_01", "small_wooden_table_01", "wooden_crate_01", "wooden_stool_01", "potted_plant_02", "potted_plant_04", "planter_pot_clay", "watering_can_metal_01", "wooden_bucket_01", "dutch_ship_medium", "Lantern_01", "rock_07", "rusted_spade_01", "seeding_tray_01"]
   .forEach(k=>GL.load('m/'+k+'/'+k+'.json',g=>{MD[k]=g.scene;}));
 ART.forEach(a=>{a.tex=TL.load('a/'+a.f);a.tex.encoding=THREE.sRGBEncoding;a.tex.anisotropy=ANISO;});
 mgr.onProgress=(u,l,t)=>{$('bar').style.width=(100*l/t)+'%';};
@@ -416,6 +417,24 @@ function build(){
     [-.52,.52].forEach(q=>tbox(.08,2.16,.08,M.white,q,1.08,.04,d,false));const pl=new THREE.Mesh(new THREE.PlaneGeometry(.6,.12),new THREE.MeshStandardMaterial({map:labelTex(label,480,96,'400 30px '+FELL),roughness:.8}));pl.position.set(0,1.98,.075);d.add(pl);
     onWall(d,'S',x,0,0);K.brass.add(g.sph,'#b8964a',x-.36,1.0,HD-.1,0,.055);hit(id,x,1.05,HD-.05,1,2.1,.12);};
 
+  M.linen=sm({map:TX.linen_d,color:L('#cdbf9c'),roughness:1,envMapIntensity:.1,side:THREE.DoubleSide});
+  const velvet=(c)=>sm({map:TX.velvet_d,color:L(c),roughness:.95,envMapIntensity:.12,side:THREE.DoubleSide});
+  // drop a scanned model in, scaled so its longest side is `len`, standing on y
+  const fit=(k,x,y,z,ry,len,up)=>{const o=model(k,x,0,z,ry,1);let b=new THREE.Box3().setFromObject(o);const sz=b.getSize(new THREE.Vector3());o.scale.setScalar(len/Math.max(sz.x,sz.z,up?sz.y:0));o.updateMatrixWorld(true);b=new THREE.Box3().setFromObject(o);o.position.y=y-b.min.y;o.userData.top=y+b.max.y-b.min.y;return o;};
+  // a window with the muslin blind drawn: the pane is simply bright
+  const blind=(wall,u,y,w,h,col)=>{const o=new THREE.Group(),[c,q]=cv(128,256),gr=q.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#fffdf4');gr.addColorStop(.7,'#fff6dc');gr.addColorStop(1,'#efe0b8');q.fillStyle=gr;q.fillRect(0,0,128,256);
+    q.fillStyle='rgba(150,128,84,.17)';q.fillRect(61,0,6,256);[64,128,192].forEach(yy=>q.fillRect(0,yy-2,128,4));for(let i=0;i<14;i++){q.fillStyle='rgba(120,100,60,'+rr(.015,.05)+')';q.fillRect(0,rr(0,256),128,rr(1,3));}
+    const pane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:ctex(c),toneMapped:false}));pane.position.z=.012;o.add(pane);
+    [[0,h/2+.05,w+.2,.1],[0,-h/2-.06,w+.2,.12],[-w/2-.05,0,.1,h+.2],[w/2+.05,0,.1,h+.2]].forEach(b=>tbox(b[2],b[3],.1,M.white,b[0],b[1],.05,o,false));tbox(w+.34,.05,.2,M.white,0,-h/2-.14,.1,o,false);
+    const cm=velvet(col||'#5a2a26');[-1,1].forEach(sd=>{const cw=.36,ch=h+.62,geo=new THREE.PlaneGeometry(cw,ch,16,1),p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(p.getX(i)*44+sd)*.028);geo.computeVertexNormals();
+      const m=new THREE.Mesh(geo,cm);m.position.set(sd*(w/2+.22),-.16,.13);m.castShadow=true;o.add(m);});
+    const pole=new THREE.Mesh(g.cyl,M.gilt);pole.scale.set(.03,w+1.0,.03);pole.rotation.z=PI/2;pole.position.set(0,h/2+.17,.13);o.add(pole);onWall(o,wall,u,y,0);};
+  // a coal fire burned down to embers
+  const embers=(x,z)=>{for(let i=0;i<18;i++)K.matte.add(g.ico,pick(['#120f0d','#1a1512','#0e0c0b']),x+rr(-.3,.3),.15+rr(0,.075),z+rr(-.06,.06),rr(0,3),[rr(.07,.11),rr(.05,.08),rr(.06,.09)],rr(0,1));
+    for(let i=0;i<16;i++){const m=new THREE.Mesh(g.ico,new THREE.MeshBasicMaterial({color:i%3?0xff5210:0xffb040,toneMapped:false}));m.scale.set(rr(.05,.09),rr(.03,.05),rr(.05,.08));m.position.set(x+rr(-.28,.28),.14+rr(0,.08),z+rr(-.03,.07));scene.add(m);}};
+  const carpet=(x,z,w,d,col,border)=>{[[w,d,border,.004],[w-.44,d-.44,col,.007]].forEach(a=>{const q=new THREE.PlaneGeometry(a[0],a[1]),uv=q.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*a[0]/.9,uv.getY(i)*a[1]/.9);
+      const m=new THREE.Mesh(q,sm({map:TX.carpet_d,normalMap:TX.carpet_n,color:L(a[2]),roughness:1,envMapIntensity:.08}));m.rotation.x=-PI/2;m.position.set(x,a[3],z);m.receiveShadow=true;m.userData.floor=true;scene.add(m);hits.push(m);});};
+
   /* ----- shell ----- */
   (function(){
     const wallMat=sm({map:TX.wall_d,normalMap:TX.wall_n,roughnessMap:TX.wall_r,color:L('#8f9c84')});
@@ -428,28 +447,17 @@ function build(){
     // ship's-timber panelling for the Beagle corner
     const pn=new THREE.Group();for(let i=0;i<9;i++)tbox(2.4,.3,.03,M.plank,0,.92+.15+i*.265,.016,pn,false);onWall(pn,'N',3.8,0,0);
     const pe=new THREE.Group();for(let i=0;i<9;i++)tbox(2.6,.3,.03,M.plank,0,.92+.15+i*.265,.016,pe,false);onWall(pe,'E',-2.7,0,0);
-    const [c,q]=cv(600,430);q.fillStyle='#3b2a1c';q.fillRect(0,0,600,430);[[10,'#1c2a22',14],[28,'#a8843a',4],[40,'#5a2c1c',20],[66,'#a8843a',3]].forEach(b=>{q.strokeStyle=b[1];q.lineWidth=b[2];q.strokeRect(b[0],b[0],600-2*b[0],430-2*b[0]);});
-    for(let i=0;i<170;i++){const x=rr(80,520),y=rr(80,350);q.fillStyle=pick(['#1c2a22','#a8843a','#7a3a22','#35503a','#c9b88a']);q.save();q.translate(x,y);q.rotate(PI/4);q.fillRect(-5,-5,10,10);q.restore();}
-    q.fillStyle='#1c2a22';q.beginPath();q.ellipse(300,215,120,80,0,0,7);q.fill();q.strokeStyle='#a8843a';q.lineWidth=3;for(let i=0;i<6;i++){q.beginPath();q.moveTo(300,215);q.lineTo(300+Math.cos(i*1.05-.9)*100,215+Math.sin(i*1.05-.9)*64);q.stroke();}
-    for(let i=0;i<2600;i++){q.fillStyle='rgba('+pick(['0,0,0','60,40,20','200,180,140'])+','+rr(.03,.14)+')';q.fillRect(rr(0,600),rr(0,430),rr(2,14),1.5);}
-    const rug=new THREE.Mesh(new THREE.PlaneGeometry(4.6,3.3),sm({map:ctex(c),roughness:1,envMapIntensity:.15}));rug.rotation.x=-PI/2;rug.position.set(.2,.006,.2);rug.receiveShadow=true;rug.userData.floor=true;scene.add(rug);hits.push(rug);
+    carpet(.2,.2,4.5,3.2,'#8a3a30','#3d2a22');
     door(-2.4,'THE STUDY · DOWN HOUSE','door');marker('door',-1.8,1.3,HD-.12);
   })();
 
   /* ----- window, daylight, greenhouse glazing ----- */
   (function(){
-    const sky=()=>{const [c,q]=cv(160,200);const gr=q.createLinearGradient(0,0,0,200);gr.addColorStop(0,'#f6faff');gr.addColorStop(.5,'#f4f1e2');gr.addColorStop(1,'#b9d09a');q.fillStyle=gr;q.fillRect(0,0,160,200);
-      for(let i=0;i<60;i++){q.fillStyle='rgba(88,132,64,'+rr(.12,.42)+')';q.beginPath();q.arc(rr(0,160),rr(90,210),rr(6,24),0,7);q.fill();}return new THREE.MeshBasicMaterial({map:ctex(c),toneMapped:false});};
-    const o=new THREE.Group(),pane=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.6),sky());pane.position.z=.01;o.add(pane);
-    [[0,.85,1.6,.1],[0,-.85,1.7,.12],[-.75,0,.1,1.8],[.75,0,.1,1.8],[0,0,.045,1.6],[0,.1,1.4,.04]].forEach(b=>tbox(b[2],b[3],.1,M.white,b[0],b[1],.05,o,false));tbox(1.7,.05,.2,M.white,0,-.92,.1,o,false);
-    onWall(o,'W',-1.3,2.0,0);
-    const glaze=(wall,u,len)=>{const gq=new THREE.Group(),p=new THREE.Mesh(new THREE.PlaneGeometry(len,2.2),sky());p.position.set(0,0,.012);gq.add(p);
-      for(let x=-len/2;x<=len/2+.01;x+=len/Math.round(len/.6))tbox(.05,2.2,.07,M.white,x,0,.035,gq,false);[-1.1,-.37,.37,1.1].forEach(y=>tbox(len+.05,.05,.07,M.white,0,y,.035,gq,false));onWall(gq,wall,u,2.02,0);};
-    glaze('E',2.85,2.3);glaze('S',3.8,2.4);
+    blind('W',-1.3,2.0,1.4,1.6,'#56282a');blind('E',2.85,2.08,1.5,1.5,'#33432f');
     const sun=new THREE.SpotLight(0xfff0d8,2.0,17,.5,.75,1.2);sun.position.set(-8.2,4.4,-1.8);sun.target.position.set(.2,.2,.3);sun.castShadow=true;sun.shadow.mapSize.set(coarse?1024:2048,coarse?1024:2048);
     sun.shadow.camera.near=2;sun.shadow.camera.far=15;sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;scene.add(sun);scene.add(sun.target);
-    scene.add(new THREE.HemisphereLight(0xc9c2b0,0x2c2018,.62));
-    const gl=new THREE.PointLight(0xe6f2e0,.85,7,2);gl.position.set(3.9,2.3,2.9);scene.add(gl);
+    scene.add(new THREE.HemisphereLight(0xa8987e,0x1c130d,.52));const fill=new THREE.PointLight(0xffd6a0,.32,9,2);fill.position.set(0,2.9,-.4);scene.add(fill);
+    const gl=new THREE.PointLight(0xfff0d8,.8,6.5,2);gl.position.set(4.1,2.1,2.85);scene.add(gl);
     const n=coarse?140:280,pp=new Float32Array(n*3);for(let k=0;k<n;k++){const t=R();pp[k*3]=-HW+.3+t*4.8;pp[k*3+1]=2.6-t*2.2+rr(-.5,.5);pp[k*3+2]=rr(-2.2,.2);}
     const dq=new THREE.BufferGeometry();dq.setAttribute('position',new THREE.BufferAttribute(pp,3));
     dust=new THREE.Points(dq,new THREE.PointsMaterial({color:0xfff0d0,size:.007,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(dust);
@@ -460,11 +468,8 @@ function build(){
     const z=-HD,B=K.matte,mb='#b9b2a0';B.add(g.box,mb,-.72,.56,z+.13,0,[.24,1.12,.26]).add(g.box,mb,.72,.56,z+.13,0,[.24,1.12,.26]).add(g.box,mb,0,1.1,z+.13,0,[1.68,.24,.26]).add(g.box,'#a9a290',0,1.25,z+.18,0,[1.95,.06,.38])
       .add(g.box,'#0a0807',0,.5,z+.06,0,[1.2,1.0,.1]).add(g.box,'#26221e',0,.02,z+.38,0,[1.95,.04,.76]).add(g.box,'#8a8474',0,.98,z+.27,0,[1.0,.03,.02]);
     for(let i=0;i<7;i++)K.gloss.add(g.box,'#14110f',-.36+i*.12,.22,z+.3,0,[.02,.24,.02]);K.gloss.add(g.box,'#14110f',0,.1,z+.3,0,[.86,.02,.2]).add(g.box,'#14110f',0,.34,z+.3,0,[.86,.02,.02]);
-    [[-.2,.16,.2],[.18,.16,-.3],[0,.24,.1]].forEach(l=>B.add(g.cyl,'#2a1c12',l[0],l[1],z+.24,l[2],[.09,.5,.09],0,PI/2));
-    const em=new THREE.Mesh(g.sph,new THREE.MeshBasicMaterial({color:0xff5a14,toneMapped:false}));em.scale.set(.62,.07,.16);em.position.set(0,.2,z+.24);scene.add(em);
-    const fl=[];[[-.24,.2,0],[-.13,.3,1],[-.02,.36,0],[.1,.3,1],[.22,.22,0],[-.08,.17,2],[.04,.2,2],[.15,.14,2]].forEach(f=>{const m=new THREE.Mesh(g.cone,new THREE.MeshBasicMaterial({color:[0xff6a18,0xff8c22,0xffd070][f[2]],transparent:true,opacity:f[2]===2?.9:.6,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
-      m.scale.set(f[2]===2?.07:.13,f[1],f[2]===2?.05:.09);m.position.set(f[0],.21+f[1]/2,z+.24+(f[2]===2?.03:0));m.userData.h=f[1];scene.add(m);fl.push(m);});
-    const l=new THREE.PointLight(0xff8a3a,1.5,6.5,2);l.position.set(0,.45,z+.75);scene.add(l);flick.push([l,1.5,fl]);
+    embers(0,z+.24);
+    const l=new THREE.PointLight(0xff6a2a,1.1,5.5,2);l.position.set(0,.4,z+.7);scene.add(l);flick.push([l,1.1]);
     [-.78,.78].forEach(x=>{K.brass.add(g.cyl,'#b8964a',x,1.29,z+.2,0,[.09,.02,.09]).add(g.cyl,'#b8964a',x,1.36,z+.2,0,[.022,.14,.022]);K.satin.add(g.cyl,'#e9e0c8',x,1.5,z+.2,0,[.022,.16,.022]);});
     K.satin.add(g.whelk,'#d9c8a8',-.4,1.31,z+.2,.8,.06,PI/2).add(g.naut,'#e6d6b8',.42,1.37,z+.18,PI/2-.3,.09);
     const a={size:1.05,h:308,w:400,gilt:1,tex:VZ.tex},p=picture(a,'N',0,2.18);p.userData.ex='slot';p.material=new THREE.MeshBasicMaterial({map:VZ.tex,color:0xd6d6d6});speakMat=p.material;marker('slot',.66,1.72,z+.14);
@@ -501,22 +506,22 @@ function build(){
     // hammock slung across the corner
     const A=new THREE.Vector3(2.7,2.2,-HD+.08),Bv=new THREE.Vector3(HW-.08,2.2,-1.7),nu=30,nv=8,pos=[],idx=[],dir=Bv.clone().sub(A),side=new THREE.Vector3(-dir.z,0,dir.x).normalize();
     const hp=(u,v)=>{const uu=.14+u*.72,e=Math.min(1,Math.sin(u*PI)*2.4+.12),p=A.clone().lerp(Bv,uu);p.y-=.5*4*uu*(1-uu)+(1-v*v)*.2*e-.03;p.addScaledVector(side,v*.36*e);return p;};
-    for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){const p=hp(i/nu,j/nv*2-1);pos.push(p.x,p.y,p.z);}
+    const huv=[];for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){const p=hp(i/nu,j/nv*2-1);pos.push(p.x,p.y,p.z);huv.push(i/nu*5,j/nv*1.6);}
     for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=i*(nv+1)+j,b=a+nv+1;idx.push(a,b,a+1,b,b+1,a+1);}
-    const hq=new THREE.BufferGeometry();hq.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));hq.setIndex(idx);hq.computeVertexNormals();
-    const [hc,hx]=cv(256,64);hx.fillStyle='#cbbf9e';hx.fillRect(0,0,256,64);for(let i=0;i<900;i++){hx.fillStyle='rgba(90,70,40,'+rr(.03,.12)+')';hx.fillRect(rr(0,256),rr(0,64),rr(4,30),1);}
-    const hm=new THREE.Mesh(hq,new THREE.MeshStandardMaterial({color:L('#cbbf9e'),roughness:1,side:THREE.DoubleSide}));hm.castShadow=true;scene.add(hm);
+    const hq=new THREE.BufferGeometry();hq.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));hq.setAttribute('uv',new THREE.Float32BufferAttribute(huv,2));hq.setIndex(idx);hq.computeVertexNormals();
+    const hm=new THREE.Mesh(hq,M.linen);hm.castShadow=true;hm.receiveShadow=true;scene.add(hm);
     const rope=(p,q)=>{const d=q.clone().sub(p),len=d.length(),m=new THREE.Mesh(g.cyl,new THREE.MeshStandardMaterial({color:L('#8a7a58'),roughness:1}));m.scale.set(.012,len,.012);m.position.copy(p).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());scene.add(m);};
     for(let j=0;j<=nv;j+=2){rope(A,hp(0,j/nv*2-1));rope(Bv,hp(1,j/nv*2-1));}
     K.brass.add(g.tor,'#6a5a3a',A.x,A.y,A.z-.03,0,.08).add(g.tor,'#6a5a3a',Bv.x+.03,Bv.y,Bv.z,PI/2,.08);
     const bl=hp(.5,0);K.matte.add(g.box,'#6a2a22',bl.x,bl.y+.05,bl.z,Math.atan2(dir.x,dir.z)+PI/2,[.9,.05,.4]);
-    const lan=new THREE.PointLight(0xffc890,.9,5.5,2);lan.position.set(3.6,2.5,-2.9);scene.add(lan);
+    const lz=model('Lantern_01',3.45,2.2,-2.55,.6,1.5);lz.traverse(m=>{if(m.isMesh&&/glass/i.test(m.material.name||'')){m.material=m.material.clone();m.material.emissive=new THREE.Color(0xffb060);m.material.emissiveIntensity=.9;}});K.gloss.add(g.cyl,'#14110f',3.45,2.2+.435+(H-2.635)/2,-2.55,0,[.012,H-2.635,.012]);
+    const lan=new THREE.PointLight(0xffc890,1.0,5.5,2);lan.position.set(3.45,2.35,-2.5);scene.add(lan);flick.push([lan,1.0]);
     // sea chest with telescope, compass and a rolled chart
     const cr=model('wooden_crate_01',4.15,0,-3.3,.35,1.5),bb=new THREE.Box3().setFromObject(cr),ty=bb.max.y;
-    K.brass.push(4.0,ty+.04,-3.35,.9);K.brass.add(g.cyl,'#b8964a',0,0,0,0,[.07,.3,.07],0,PI/2).add(g.cyl,'#a8863a',.26,0,0,0,[.056,.24,.056],0,PI/2).add(g.cyl,'#b8964a',.47,0,0,0,[.044,.2,.044],0,PI/2);K.brass.pop();
-    model('seadogs_compass',4.35,ty,-3.1,.4,1.8);K.matte.add(g.cyl,'#e2d6b6',4.3,ty+.03,-3.5,1.2,[.06,.5,.06],0,PI/2);
-    model('wooden_bucket_01',3.05,0,-3.45,.5,1);K.matte.add(g.tor,'#8a7a5a',3.7,.03,-2.5,0,[.5,.5,2.2],PI/2).add(g.tor,'#8f7f5f',3.7,.07,-2.5,.4,[.44,.44,2.2],PI/2);
-    books(K,4.6,0,-2.3,4,.8);
+    fit('dutch_ship_medium',4.15,ty,-3.3,.35,.78);
+    K.brass.push(3.72,.045,-2.62,2.2);K.brass.add(g.cyl,'#b8964a',0,0,0,0,[.07,.3,.07],0,PI/2).add(g.cyl,'#a8863a',.26,0,0,0,[.056,.24,.056],0,PI/2).add(g.cyl,'#b8964a',.47,0,0,0,[.044,.2,.044],0,PI/2);K.brass.pop();
+    model('wooden_bucket_01',3.1,0,-3.45,.5,1);model('seadogs_compass',3.45,0,-2.75,.4,2.0);K.matte.add(g.cyl,'#e2d6b6',3.05,.04,-2.2,1.9,[.06,.55,.06],0,PI/2);
+    books(K,4.62,0,-2.45,4,.8);K.matte.add(g.tor,'#8a7a5a',3.9,.03,-2.55,0,[.5,.5,2.2],PI/2).add(g.tor,'#8f7f5f',3.9,.07,-2.55,.4,[.44,.44,2.2],PI/2);
     hit('beagle',4.15,ty/2+.2,-3.3,1.1,ty+.5,.9);marker('beagle',3.6,ty+.42,-2.95);
   })();
 
@@ -544,10 +549,10 @@ function build(){
     // star orchid with its foot-long spur
     const ox=bx-.02,oz=2.35;pot(ox,oz,.09,.15);for(let i=0;i<7;i++)K.satin.add(g.leaf,'#3f6a34',ox,y+.16,oz,i*.9,[.55,.34,1],.9+rr(-.15,.15));
     K.matte.add(g.cyl,'#5a7a3a',ox-.06,y+.36,oz+.05,0,[.008,.42,.008],.2,.3);
-    [[-.2,.52,.1],[-.12,.6,-.04]].forEach(f=>{K.satin.add(g.star,'#f4f1e6',ox+f[0],y+f[1],oz+f[2],PI/2,[.13,.13,.25]).add(g.sph,'#e6e9c8',ox+f[0]-.012,y+f[1],oz+f[2],0,.022);
-      for(let s=0;s<9;s++)K.matte.add(g.sph,'#cfd8a8',ox+f[0]-.03-s*.012*(1-s*.06),y+f[1]-.02-s*.034,oz+f[2],0,[.012,.04,.012]);});
+    [[-.2,.52,.1],[-.12,.6,-.04]].forEach(f=>{K.satin.add(g.star,'#f1eedf',ox+f[0],y+f[1],oz+f[2],PI/2,[.105,.105,.2]).add(g.sph,'#e6e9c8',ox+f[0]-.012,y+f[1],oz+f[2],0,.022);
+      for(let s=0;s<9;s++)K.matte.add(g.sph,'#aebf86',ox+f[0]-.02-s*.014*(1-s*.07),y+f[1]-.015-s*.03,oz+f[2]+.01,0,[.006,.036,.006]);});
     model('potted_plant_02',bx,y,3.2,.5,.9);model('potted_plant_04',bx-.08,y,2.8,1,.85);model('potted_plant_04',bx+.02,.315,2.3,2,.8);model('planter_pot_clay',bx,.315,3.3,0,.7);model('planter_pot_clay',bx-.05,.315,2.85,1,.55);
-    model('watering_can_metal_01',3.95,0,2.1,2.2,1);
+    model('watering_can_metal_01',3.95,0,2.1,2.2,1);model('seeding_tray_01',bx-.04,y,3.62,.2,1.5);model('seeding_tray_01',bx+.02,.315,3.62,1.3,1.5);
     hit('orchids',bx,y+.4,2.5,.6,.9,1.3);marker('orchids',bx-.36,y+.5,2.05);
     // sundew under a bell jar on the small table, climbing plant in the corner
     model('small_wooden_table_01',3.4,0,HD-.3,0,1);const ty=.535,sx=3.25,sz=HD-.3;K.matte.add(g.cyl,'#7a5a3a',sx,ty+.02,sz,0,[.26,.04,.26]).add(g.cyl,'#3a4a2a',sx,ty+.045,sz,0,[.24,.012,.24]);
@@ -561,17 +566,10 @@ function build(){
 
   /* ----- south wall: the Sandwalk doorway and the worm pot ----- */
   (function(){
-    const [c,q]=cv(360,620);const gr=q.createLinearGradient(0,0,0,620);gr.addColorStop(0,'#dfe9ee');gr.addColorStop(.42,'#eef0dc');gr.addColorStop(.5,'#b9c79a');gr.addColorStop(1,'#7f8a5c');q.fillStyle=gr;q.fillRect(0,0,360,620);
-    const vx=180,vy=300;q.fillStyle='#d9c9a0';q.beginPath();q.moveTo(vx-10,vy);q.lineTo(vx+10,vy);q.lineTo(330,620);q.lineTo(30,620);q.fill();
-    for(let i=0;i<900;i++){const t=R(),y=vy+t*320,hw=10+t*140;q.fillStyle='rgba('+pick(['120,100,60','240,230,200','160,140,100'])+','+rr(.08,.3)+')';q.fillRect(vx+rr(-hw,hw),y,1+t*5,1+t*2);}
-    for(let i=11;i>=0;i--){const t=i/11,sc=.16+.84*Math.pow(1-t,1.6),sd=i%2?1:-1,x=vx+sd*(22+sc*190),base=vy+sc*300,w=4+sc*13,top=base-sc*560;
-      const dim=.35+.65*(1-t);q.fillStyle='rgb('+Math.round(70*dim+150*(1-dim))+','+Math.round(56*dim+160*(1-dim))+','+Math.round(40*dim+130*(1-dim))+')';q.beginPath();q.moveTo(x-w/2,base);q.lineTo(x-w*.32,top);q.lineTo(x+w*.32,top);q.lineTo(x+w/2,base);q.fill();
-      for(let k=0;k<190;k++){const a=rr(0,6.28),rd=Math.sqrt(R())*sc*250,lx=x+Math.cos(a)*rd+sd*sc*20,ly=base-sc*500+Math.sin(a)*rd*.6,g1=Math.round(rr(70,140)*dim+170*(1-dim));q.fillStyle='rgba('+Math.round(g1*.6)+','+g1+','+Math.round(g1*.42)+','+rr(.35,.8)+')';q.beginPath();q.ellipse(lx,ly,rr(8,20)*sc+2,rr(5,12)*sc+1.5,rr(0,3),0,7);q.fill();}}
-    for(let i=0;i<70;i++){const t=R(),y=vy+40+t*270,hw=8+t*120;q.fillStyle='rgba(255,246,200,'+rr(.12,.35)+')';q.beginPath();q.ellipse(vx+rr(-hw,hw),y,4+t*22,1.5+t*6,0,0,7);q.fill();}
-    const o=new THREE.Group(),p=new THREE.Mesh(new THREE.PlaneGeometry(1.3,2.25),new THREE.MeshBasicMaterial({map:ctex(c),toneMapped:false,color:0xdddddd}));p.position.set(0,1.125,.012);p.userData.ex='sandwalk';o.add(p);hits.push(p);
-    [-.69,.69].forEach(x=>tbox(.09,2.34,.09,M.white,x,1.17,.045,o,false));tbox(1.47,.1,.09,M.white,0,2.3,.045,o,false);onWall(o,'S',.9,0,0);
-    for(let i=0;i<6;i++)K.matte.add(g.ico,pick(['#6a6a66','#8a8880','#4a4a48']),1.82+rr(-.12,.12),.04+(i>3?.07:0),HD-.3+rr(-.1,.1),rr(0,3),[rr(.08,.13),rr(.06,.09),rr(.07,.11)],rr(0,1));
-    K.matte.add(g.cyl,'#4a3320',.05,.6,HD-.12,0,[.024,1.2,.024],.1,.06);marker('sandwalk',1.66,1.3,HD-.12);
+    door(.9,'TO THE SANDWALK','sandwalk');
+    [[1.78,.2,.17],[1.95,1.4,.14],[1.84,2.6,.12],[2.02,.7,.15],[1.9,2.1,.11]].forEach((f,i)=>fit('rock_07',f[0],i>2?.06:0,HD-.26-(i%2)*.14,f[1],f[2]));
+    const sp=model('rusted_spade_01',.2,.5,HD-.09,0,1);sp.rotation.x=.1;
+    K.matte.add(g.cyl,'#4a3320',1.6,.6,HD-.12,0,[.024,1.2,.024],.1,.06);marker('sandwalk',1.52,1.42,HD-.12);
     model('wooden_stool_01',-.55,0,HD-.45,.4,1);const sy=new THREE.Box3().setFromObject(scene.children[scene.children.length-1]).max.y;
     K.matte.add(g.cyl,'#a8623c',-.55,sy+.11,HD-.45,0,[.3,.22,.3]).add(g.cyl,'#9a5632',-.55,sy+.22,HD-.45,0,[.33,.02,.33]).add(g.cyl,'#2e2218',-.55,sy+.225,HD-.45,0,[.29,.012,.29]);
     [[-.05,.03,0],[.06,-.04,1.2],[-.02,-.07,2.4]].forEach(w=>{for(let i=0;i<7;i++)K.satin.add(g.sph,'#b9706a',-.55+w[0]+Math.cos(w[2]+i*.35)*.012*i,sy+.236,HD-.45+w[1]+Math.sin(w[2]+i*.35)*.012*i,0,[.018,.012,.018]);});
@@ -585,7 +583,7 @@ function build(){
     model('wooden_bookshelf_worn',bxs,0,bz,PI/2,1);SY.forEach((sy,si)=>{let u=-.58;while(u<.56){const w=rr(.022,.05),h=Math.min(SH[si]-.02,rr(.18,.3)),dp=rr(.14,.2);if(R()<.07){u+=rr(.05,.14);continue;}if(u+w>.58)break;
         K.matte.add(g.box,pick(cols),bxs-.25+dp/2,sy+h/2+.002,bz-(u+w/2),0,[dp,h,w],R()<.06?.14:0);u+=w+.003;}});
     model('WoodenTable_03',-HW+.47,0,-1.3,PI/2,[1.25,1,1.5]);const y=.835;model('wooden_stool_01',-3.75,0,-1.0,1,1);model('vintage_microscope',-4.5,y,-.95,.9,.95);
-    K.matte.add(g.ico,'#6a6a62',-4.5,y+.05,-1.72,.6,[.26,.11,.2]);for(let i=0;i<18;i++){const a=rr(0,6.28),r=rr(0,.085),s=rr(.022,.04);K.matte.add(g.cone,'#d9d4c8',-4.5+Math.cos(a)*r,y+.105+s*.4,-1.72+Math.sin(a)*r*.75,0,[s,s*.9,s]).add(g.sph,'#3a3630',-4.5+Math.cos(a)*r,y+.105+s*.82,-1.72+Math.sin(a)*r*.75,0,s*.36);}
+    const rk=fit('rock_07',-4.5,y,-1.72,.6,.34),rt=rk.userData.top-y;for(let i=0;i<16;i++){const a=rr(0,6.28),r=rr(0,.06),s=rr(.02,.034),hy=y+rt*(1-r*r/.012)-.012;K.matte.add(g.cone,'#d9d4c8',-4.5+Math.cos(a)*r*.7,hy+s*.4,-1.72+Math.sin(a)*r*1.3,0,[s,s*.9,s]).add(g.sph,'#3a3630',-4.5+Math.cos(a)*r*.7,hy+s*.82,-1.72+Math.sin(a)*r*1.3,0,s*.36);}
     jar(K,-4.72,y,-1.42,.035,.11,'x','#c9a86a');jar(K,-4.62,y,-1.36,.028,.09,'x','#b99a5a');jar(K,-4.74,y,-1.3,.03,.13,'x','#c9b07a');
     K.matte.add(g.box,'#5a3a20',-4.3,y+.012,-1.5,.2,[.2,.024,.14]);for(let i=0;i<6;i++)K.glass.add(g.box,'#e6efe9',-4.37+i*.028,y+.03,-1.5,.2,[.006,.012,.09]);
     for(let i=0;i<3;i++)K.matte.add(g.box,'#efe8d4',-4.32,y+.004+i*.004,-.72,rr(-.4,.4),[.2,.003,.27]);
@@ -714,12 +712,12 @@ const API='https://museum-api-production-8ce6.up.railway.app/persona/charles-dar
 try{voice=localStorage.getItem('cd-voice')==='1';}catch(_){}
 aud.onplaying=()=>{speaking=aud.src!==SIL;};aud.onended=aud.onpause=()=>{speaking=false;};
 function setVoice(v){voice=v;$('cv').setAttribute('aria-pressed',v);$('cv').textContent=v?'Voice on':'Voice off';try{localStorage.setItem('cd-voice',v?'1':'0');}catch(_){}if(!v){aud.pause();}else{aud.src=SIL;aud.play().catch(()=>{});}}
-const SC={"beetles": "two glazed cases of pinned beetles on the wall, the kind you collected at Cambridge", "beagle": "a corner fitted out like your cabin on the Beagle: a hammock, a sea chest with a telescope and compass, and Conrad Martens’s painting of the ship", "fossils": "fossil bones and teeth from Punta Alta laid out on the big table", "finches": "four Galapagos finches with different beaks, and two mockingbirds, mounted on the side cabinet", "tortoise": "the shell of a Galapagos tortoise on a low stand", "tree": "a framed page from your Notebook B with the branching sketch headed “I think”", "chair": "your armchair with the cloth-covered writing board across its arms", "friends": "portraits of Lyell and Hooker either side of the chimney-piece", "barnacles": "a rock crusted with barnacles and jars of specimens on the bench under the window", "scope": "your microscope on the bench under the window", "pigeons": "three fancy pigeons on a shelf: a rock dove, a fantail and a pouter", "wallace": "Wallace’s letter from Ternate lying open on the table", "origin": "a green first-edition copy of On the Origin of Species on a book rest", "orchids": "a star orchid from Madagascar with its foot-long spur, on the greenhouse bench", "sundew": "a sundew under a bell jar", "backgammon": "a backgammon board set for the nightly games with Emma, her portrait above it", "sandwalk": "an open doorway looking down the Sandwalk, with a pile of flints and your walking stick beside it", "worms": "a pot of earthworms on a stool, and the worm stone on the floor", "chest": "a specimen chest of nine drawers: beetles, barnacles, finch skins, shells, fossils, pressed plants, eggs, butterflies and minerals", "slot": "a gilt frame over the fireplace from which you speak", "door": "a door marked The Study, Down House"};
+const SC={"beetles": "two glazed cases of pinned beetles on the wall, the kind you collected at Cambridge", "beagle": "a corner fitted out like your cabin on the Beagle: a hammock, a ship’s lantern, a sea chest with a model ship on it, and Conrad Martens’s painting of the Beagle", "fossils": "fossil bones and teeth from Punta Alta laid out on the big table", "finches": "four Galapagos finches with different beaks, and two mockingbirds, mounted on the side cabinet", "tortoise": "the shell of a Galapagos tortoise on a low stand", "tree": "a framed page from your Notebook B with the branching sketch headed “I think”", "chair": "your armchair with the cloth-covered writing board across its arms", "friends": "portraits of Lyell and Hooker either side of the chimney-piece", "barnacles": "a rock crusted with barnacles and jars of specimens on the bench under the window", "scope": "your microscope on the bench under the window", "pigeons": "three fancy pigeons on a shelf: a rock dove, a fantail and a pouter", "wallace": "Wallace’s letter from Ternate lying open on the table", "origin": "a green first-edition copy of On the Origin of Species on a book rest", "orchids": "a star orchid from Madagascar with its foot-long spur, on the plant bench", "sundew": "a sundew under a bell jar", "backgammon": "a backgammon board set for the nightly games with Emma, her portrait above it", "sandwalk": "the garden door to the Sandwalk, with a pile of flints, a spade and your walking stick beside it", "worms": "a pot of earthworms on a stool, and the worm stone on the floor", "chest": "a specimen chest of nine drawers: beetles, barnacles, finch skins, shells, fossils, pressed plants, eggs, butterflies and minerals", "slot": "a gilt frame over the fireplace from which you speak", "door": "the door into your study at Down House"};
 function lookingAt(){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let best=null,bs=.8;EX.forEach(e=>{const dx=e.look[0]-P.x,dz=e.look[2]-P.z,d=Math.hypot(dx,dz);if(d<.05||d>6.5)return;const c=(dx*fx+dz*fz)/d-d*.025;if(c>bs){bs=c;best=e;}});return best;}
 // Sent every turn as the API's separate `scene` field: the model sees it, but it stays out of
 // passage retrieval and out of the stored conversation, so it never reads as the visitor's words.
 function roomScene(at){const a=at||lookingAt();
-  return 'You and the visitor are standing together in a room that holds objects from your life, and you can see them. In the room: '+EX.map(e=>SC[e.id]).join('; ')+'.'+(a?' The visitor is looking at: '+SC[a.id]+'.':'')+' Also here: a coal fire, a dog basket by the hearth, a bookcase, a greenhouse corner with pot plants, a portrait of your wife Emma and a rug. This room is a composite of your life, not a copy of your study at Down. Answer as someone standing there with them. If they ask about something that is not in the room, say so.';}
+  return 'You and the visitor are standing together in a room that holds objects from your life, and you can see them. In the room: '+EX.map(e=>SC[e.id]).join('; ')+'.'+(a?' The visitor is looking at: '+SC[a.id]+'.':'')+' Also here: a coal fire burned down to embers, a dog basket by the hearth, a bookcase, a bench of pot plants under a window, a portrait of your wife Emma, and a door into your study. This room is a composite of your life, not a copy of your study at Down. Answer as someone standing there with them. If they ask about something that is not in the room, say so.';}
 let noAudioTold=false;
 function bubble(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;}
 function openChat(q,at){card.classList.remove('on');chat.classList.add('on');document.body.classList.add('reading');wake();for(const k in keys)keys[k]=0;
@@ -737,11 +735,11 @@ async function send(text,at){text=(text||'').trim();if(!text||busy)return;busy=t
   busy=false;$('csend').disabled=false;msgs.scrollTop=msgs.scrollHeight;}
 $('cv').onclick=()=>setVoice(!voice);$('cv').setAttribute('aria-pressed',voice);$('cv').textContent=voice?'Voice on':'Voice off';$('ask').onclick=()=>openChat();$('cx').onclick=closeChat;$('cform').addEventListener('submit',e=>{e.preventDefault();const i=$('cin'),v=i.value;i.value='';send(v);});
 $('askthis').onclick=()=>{const e=EX[cur];openChat(e&&e.ask,e);};
-function show(no,title,body,real,ask){$('cno').textContent=no;$('ctitle').textContent=title;$('cbody').textContent=body;$('creal').textContent=real;$('creal').style.display=real?'':'none';
+function show(no,title,body,real,ask){$('golink').style.display='none';$('cno').textContent=no;$('ctitle').textContent=title;$('cbody').textContent=body;$('creal').textContent=real;$('creal').style.display=real?'':'none';
   $('askthis').style.display=ask!=null?'inline-block':'none';$('askthis').textContent=ask?'Ask him about this':'Open the conversation';chat.classList.remove('on');card.scrollTop=0;card.classList.add('on');document.body.classList.add('reading');wake();}
 function lookFrom(vx,vz,lx,ly,lz,far){const dx=lx-vx,dz=lz-vz,port=innerHeight>innerWidth,f=port?(far||1.25):1,vp={x:lx-dx*f,z:lz-dz*f};clampPos(vp);const ex=lx-vp.x,ez=lz-vp.z;
   glide={x:vp.x,z:vp.z,yaw:Math.atan2(-ex,-ez),pitch:Math.atan2(ly-1.6,Math.hypot(ex,ez))-(port?.2:.07)};if(reduce){Object.assign(P,glide);glide=null;}}
-function go(i){if(i<0)return;shut();cur=i;const e=EX[i];show('No. '+ROM[i]+' of '+ROM[EX.length-1]+' · '+e.date,e.title,e.body,e.real,e.ask);$('wname').textContent=e.title;$('wno').textContent=(i+1)+' of '+EX.length;lookFrom(e.view[0],e.view[1],e.look[0],e.look[1],e.look[2]);}
+function go(i){if(i<0)return;shut();cur=i;const e=EX[i];show('No. '+ROM[i]+' of '+ROM[EX.length-1]+' · '+e.date,e.title,e.body,e.real,e.ask);if(e.href){const gl=$('golink');gl.href=e.href;gl.textContent=e.hrefText;gl.style.display='inline-block';}$('wname').textContent=e.title;$('wno').textContent=(i+1)+' of '+EX.length;lookFrom(e.view[0],e.view[1],e.look[0],e.look[1],e.look[2]);}
 function showArt(i){const a=ART[i];shut();cur=-1;show('On the wall · '+a.by+', '+a.date,a.title,a.note,'Public domain, via Wikimedia Commons.',null);$('wname').textContent=a.title;$('wno').textContent='picture';
   const n={N:[0,1],S:[0,-1],W:[1,0],E:[-1,0]}[a.wall],px=a.wall==='N'||a.wall==='S'?a.u:(a.wall==='W'?-HW:HW),pz=a.wall==='N'?-HD:a.wall==='S'?HD:a.u,d=Math.max(1.5,a.size*2);lookFrom(px+n[0]*d,pz+n[1]*d,px,a.y,pz,1.15);}
 $('x').onclick=closeCard;window.__go=go;window.__d=toggleDrawer;window.__P=P;$('next').onclick=()=>go((cur+1)%EX.length);$('prev').onclick=()=>go(cur<=0?EX.length-1:cur-1);
@@ -757,7 +755,7 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/
     if(Math.hypot(glide.x-P.x,glide.z-P.z)<.015&&Math.abs(dy)<.008&&Math.abs(glide.pitch-P.pitch)<.008)glide=null;}
   camera.position.set(P.x,1.6+((ix||iz)&&!reduce?Math.sin(T*9)*.014:0),P.z);camera.rotation.set(P.pitch,P.yaw,0);
   drawers.forEach(d=>{const u=d.userData,to=u.open?.47:0;if(Math.abs(u.t-to)>.0005){u.t+=(to-u.t)*(reduce?1:1-Math.exp(-dt*7));d.position.z=.3+u.t;}else if(!u.open&&u.cg.visible){u.cg.visible=false;}});
-  if(!reduce){flick.forEach((f,i)=>{const n=1+Math.sin(T*11+i*3)*.07+Math.sin(T*23.7+i)*.05;f[0].intensity=f[1]*n;if(f[2]&&f[2].forEach)f[2].forEach((m,j)=>{m.scale.y=m.userData.h*(1+Math.sin(T*(9+j*2.3)+j*2)*.25);m.position.y=.21+m.scale.y/2;});else if(f[2])f[2].scale.y=.045*n;});
+  if(!reduce){flick.forEach((f,i)=>{const n=1+Math.sin(T*11+i*3)*.07+Math.sin(T*23.7+i)*.05;f[0].intensity=f[1]*n;if(f[2]&&!f[2].forEach)f[2].scale.y=.045*n;});
     if(dust){dust.rotation.y=Math.sin(T*.05)*.02;dust.position.y=Math.sin(T*.12)*.06;}
     markers.forEach(m=>{m.position.y=m.userData.by+Math.sin(T*1.6+m.userData.ph)*.012;});}
   VZ.update(T,speaking);
